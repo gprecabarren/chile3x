@@ -13,7 +13,7 @@ const hooks = registerHooks({
     return nextResolve(specifier, context);
   },
 });
-const { MOBILE_PUSH_MESSAGES, readMobilePushSubscription } = await import("../lib/mobile-push-policy.ts");
+const { mobilePushPayload, MOBILE_PUSH_MESSAGES, readMobilePushSubscription } = await import("../lib/mobile-push-policy.ts");
 const { mobilePushKeys } = await import("../lib/mobile-push-keys.ts");
 const { deliverMobilePush } = await import("../worker/mobile-push.ts");
 hooks.deregister();
@@ -133,6 +133,11 @@ test("subscription providers and service worker destinations stay restricted", a
   assert.notEqual((await mobilePushKeys("B".repeat(43))).publicKey, keys.publicKey);
   const device = subscription();
   assert.ok(readMobilePushSubscription(device));
+  const apple = readMobilePushSubscription({
+    endpoint: "https://web.push.apple.com/test",
+    keys: { p256dh: device.keys.p256dh + "=", auth: device.keys.auth + "==" },
+  });
+  assert.deepEqual(apple, { endpoint: "https://web.push.apple.com/test", publicKey: device.keys.p256dh, authSecret: device.keys.auth });
   assert.equal(readMobilePushSubscription({ ...device, endpoint: "https://fcm.googleapis.com.example.invalid/send" }), null);
   const handlers = new Map();
   const notices = [];
@@ -143,26 +148,33 @@ test("subscription providers and service worker destinations stay restricted", a
     },
   });
   assert.equal(handlers.has("fetch"), false);
-  for (const notice of Object.values(MOBILE_PUSH_MESSAGES)) handlers.get("push")({ data: { json: () => notice }, waitUntil: () => {} });
+  for (const kind of Object.keys(MOBILE_PUSH_MESSAGES)) {
+    const notice = mobilePushPayload(kind, "https://chile3x.cl");
+    assert.equal(notice.web_push, 8030);
+    assert.equal(notice.notification.navigate, "https://chile3x.cl" + notice.url);
+    handlers.get("push")({ data: { json: () => notice }, waitUntil: () => {} });
+  }
   handlers.get("push")({ data: { json: () => ({ body: "Prueba", url: "https://example.invalid" }) }, waitUntil: () => assert.fail("forbidden destination") });
   assert.equal(notices.length, Object.keys(MOBILE_PUSH_MESSAGES).length);
 });
 
-test("Cloudflare runtime encrypts and signs a Web Push notification", async () => {
+test("Cloudflare runtime delivers an encrypted test to Apple and reports the provider response", async () => {
   const require = createRequire(pathToFileURL(realpathSync("node_modules/wrangler/package.json")));
   const { Miniflare } = await import(pathToFileURL(require.resolve("miniflare")).href);
   const { build } = require("esbuild");
   const bundle = await build({
     stdin: {
       contents: `
-        import webPush from "web-push";
+        import { sendMobilePush } from "./worker/mobile-push.ts";
         import { mobilePushKeys } from "./lib/mobile-push-keys.ts";
-        export default { async fetch() {
+        export default { async fetch(request) {
           const keys = await mobilePushKeys(${JSON.stringify(secret)});
-          const details = webPush.generateRequestDetails(${JSON.stringify(subscription())}, "Prueba", {
-            vapidDetails: keys, contentEncoding: "aes128gcm"
-          });
-          return Response.json({ publicKey: keys.publicKey, encrypted: details.body.length > 100, signed: details.headers.Authorization.startsWith("vapid t=") });
+          const { keys: recipient } = ${JSON.stringify(subscription())};
+          const device = {
+            id: "test-device", endpoint: "https://web.push.apple.com" + new URL(request.url).pathname,
+            public_key: recipient.p256dh, auth_secret: recipient.auth
+          };
+          return Response.json({ result: await sendMobilePush(null, keys, device, "test") });
         } };
       `,
       resolveDir: process.cwd(),
@@ -175,9 +187,21 @@ test("Cloudflare runtime encrypts and signs a Web Push notification", async () =
     compatibilityDate: "2026-05-22",
     compatibilityFlags: ["nodejs_compat"],
     script: bundle.outputFiles[0].text,
+    outboundService: async request => {
+      const url = new URL(request.url);
+      assert.equal(url.hostname, "web.push.apple.com");
+      assert.equal(request.method, "POST");
+      assert.equal(request.headers.get("urgency"), "high");
+      assert.equal(request.headers.get("content-encoding"), "aes128gcm");
+      assert.match(request.headers.get("authorization"), /^vapid t=/);
+      assert.ok((await request.arrayBuffer()).byteLength > 100);
+      return new Response(null, { status: url.pathname === "/reject" ? 403 : 201 });
+    },
   });
   try {
-    const response = await worker.dispatchFetch("http://workers.test");
-    assert.deepEqual(await response.json(), { publicKey: (await mobilePushKeys(secret)).publicKey, encrypted: true, signed: true });
+    const response = await worker.dispatchFetch("http://workers.test/accept");
+    assert.deepEqual(await response.json(), { result: "accepted" });
+    const failure = await worker.dispatchFetch("http://workers.test/reject");
+    assert.deepEqual(await failure.json(), { result: "retry" });
   } finally { await worker.dispose(); }
 });

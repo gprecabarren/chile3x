@@ -4,6 +4,7 @@ import { readBoundedJson, RequestBodyError } from "@/lib/bounded-json";
 import { mobilePushKeys } from "@/lib/mobile-push-keys";
 import { readMobilePushSubscription } from "@/lib/mobile-push-policy";
 import { browserSessionKey, browserSessionState, parseSessionToken } from "@/lib/session-policy";
+import { sendMobilePush, type PushDevice } from "@/worker/mobile-push";
 
 const headers = { "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow" };
 const reply = (body: object, status = 200) => Response.json(body, { headers, status });
@@ -50,12 +51,27 @@ export async function POST(request: Request) {
     return reply({ enabled: false });
   }
   if (body.action === "test") {
-    const device = await db.prepare("SELECT id FROM mobile_push_devices WHERE browser_key_hash=? AND user_id=?")
-      .bind(browserHash, user.id).first<{ id: string }>();
-    if (!device) return reply({ error: "Activa primero las notificaciones de este dispositivo." }, 409);
-    await db.prepare(`INSERT INTO mobile_push_pending(device_id,kind)
-      SELECT id,'test' FROM mobile_push_devices WHERE id=? ON CONFLICT(device_id,kind) DO NOTHING`).bind(device.id).run();
-    return reply({ queued: true });
+    const keys = await mobilePushKeys(viewer.secret);
+    if (!keys) return reply({ error: "El servicio de avisos está temporalmente fuera de servicio." }, 503);
+    const device = await db.prepare(`UPDATE mobile_push_devices SET last_test_at=unixepoch()
+      WHERE browser_key_hash=? AND user_id=? AND (last_test_at IS NULL OR last_test_at<=unixepoch()-60)
+        AND EXISTS (SELECT 1 FROM auth_sessions WHERE id=? AND browser_key_hash=mobile_push_devices.browser_key_hash
+          AND user_id=mobile_push_devices.user_id AND datetime(expires_at)>datetime('now'))
+      RETURNING id,endpoint,public_key,auth_secret`)
+      .bind(browserHash, user.id, sessionId).first<PushDevice>();
+    if (!device) {
+      const registered = await db.prepare("SELECT 1 FROM mobile_push_devices WHERE browser_key_hash=? AND user_id=?")
+        .bind(browserHash, user.id).first();
+      return registered
+        ? reply({ error: "Espera un minuto antes de enviar otra prueba." }, 429)
+        : reply({ error: "Activa primero las notificaciones de este dispositivo.", reconnect: true }, 409);
+    }
+    const delivery = await sendMobilePush(db, keys, device, "test");
+    if (delivery === "accepted") return reply({ accepted: true });
+    if (delivery === "expired") {
+      return reply({ error: "La suscripción venció. Vuelve a activar las notificaciones en este dispositivo.", reconnect: true }, 409);
+    }
+    return reply({ error: "El proveedor no aceptó el aviso de prueba. Vuelve a probar en un minuto." }, 502);
   }
   if (body.action !== "enable" || !("subscription" in body)) return reply({ error: "Solicitud no válida." }, 400);
   if (!(await mobilePushKeys(viewer.secret))) return reply({ error: "Las notificaciones móviles aún no están disponibles." }, 503);
@@ -70,7 +86,12 @@ export async function POST(request: Request) {
     WHERE mobile_push_devices.user_id=excluded.user_id`)
     .bind(crypto.randomUUID(), subscription.endpoint, subscription.publicKey, subscription.authSecret, Number(audit), sessionId, browserHash, user.id)
     .run().catch(() => null);
-  if (!result?.meta.changes) return reply({ error: "No se pudo activar este dispositivo. Vuelve a iniciar sesión y reintenta." }, 409);
+  if (!result?.meta.changes) {
+    const existing = await db.prepare("SELECT 1 FROM mobile_push_devices WHERE endpoint=? AND browser_key_hash<>?")
+      .bind(subscription.endpoint, browserHash).first();
+    if (existing) return reply({ error: "Hay que renovar la suscripción de este dispositivo. Pulsa Activar notificaciones nuevamente.", reconnect: true }, 409);
+    return reply({ error: "No se pudo registrar este dispositivo. Vuelve a iniciar sesión y reintenta." }, 409);
+  }
   if (!audit) {
     await db.prepare("DELETE FROM mobile_push_pending WHERE kind='audit' AND device_id IN (SELECT id FROM mobile_push_devices WHERE browser_key_hash=? AND user_id=? AND audit_enabled=0)")
       .bind(browserHash, user.id).run();

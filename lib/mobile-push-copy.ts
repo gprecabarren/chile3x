@@ -1,5 +1,5 @@
 import { ADMIN_AUDIT_ACTIONS } from "./admin-audit-actions";
-import { MOBILE_PUSH_MESSAGES, type MobilePushNotice } from "./mobile-push-options";
+import { MOBILE_PUSH_MESSAGES } from "./mobile-push-options";
 
 // Only internal identifiers and event codes are persisted. Display handles are
 // read at delivery, and never derived from a name, email or free-text field.
@@ -16,17 +16,16 @@ export type MobilePushContext = {
   document?: string;
   city?: string;
   hidden?: number;
+  audit?: string;
+  reference?: string;
 };
 export type MobilePushDetail = {
   context: MobilePushContext;
   quantity: number;
   profileHandle?: string | null;
-  profileSlug?: string | null;
   accountHandle?: string | null;
-  canManageAccounts?: boolean;
 };
 
-const safeId = (value: string | undefined) => value && /^[a-z0-9][a-z0-9_-]{0,119}$/i.test(value) ? value : null;
 const handle = (value: string | null | undefined) => value && /^[a-z0-9][a-z0-9-]{0,63}$/i.test(value) ? `@${value}` : null;
 
 function lookup<T>(values: Readonly<Record<string, T>>, key: string | undefined): T | undefined {
@@ -48,7 +47,7 @@ const listingStates: Record<string, { label: string; describe: (listing: string)
   restored: { label: "Restaurado", describe: listing => `Se restauró ${listing} de la papelera.` },
 };
 
-function listingNotice(kind: string, detail: MobilePushDetail, fallback: MobilePushNotice) {
+function listingNotice(kind: string, detail: MobilePushDetail, fallback: string) {
   const { context, profileHandle } = detail;
   const username = handle(profileHandle);
   const listing = username ? `el anuncio ${username}` : "el anuncio";
@@ -71,11 +70,7 @@ function listingNotice(kind: string, detail: MobilePushDetail, fallback: MobileP
     const subject = username ?? "El anuncio";
     body = `${subject} pasó de «${previous}» a «${status.label}».`;
   }
-  const profileId = safeId(context.profile);
-  const url = context.state === "trashed"
-    ? (admin ? "/admin/anuncios-publicaciones/papelera" : fallback.url)
-    : profileId ? `${admin ? "/admin/anuncios-publicaciones" : "/mi-cuenta"}/${profileId}/editar` : fallback.url;
-  return { body: body.replace(/^el anuncio/, "El anuncio"), url };
+  return body.replace(/^el anuncio/, "El anuncio");
 }
 
 const accountStateCopy: Record<string, (user: string) => string> = {
@@ -86,25 +81,21 @@ const accountStateCopy: Record<string, (user: string) => string> = {
   unblocked_self_disabled: user => `Administración retiró el bloqueo de ${user}. La cuenta sigue desactivada por su titular.`,
 };
 
-function accountNotice(kind: string, detail: MobilePushDetail, fallback: MobilePushNotice) {
-  const { context, accountHandle, canManageAccounts } = detail;
+function accountNotice(kind: string, detail: MobilePushDetail, fallback: string) {
+  const { context, accountHandle } = detail;
   const username = handle(accountHandle);
-  const accountId = safeId(context.account);
-  const url = canManageAccounts && accountId ? `/admin/cuentas/${accountId}`
-    : context.source === "admin" ? "/admin/actividad?area=accounts&action=account.create#eventos-administrativos" : fallback.url;
   if (kind === "registration") {
-    const body = context.source === "admin"
+    return context.source === "admin"
       ? `Administración creó la cuenta${username ? ` ${username}` : ""}.`
-      : (username ? `${username} creó su cuenta en Chile3X.` : fallback.body);
-    return { body, url };
+      : (username ? `${username} creó su cuenta en Chile3X.` : fallback);
   }
-  return { body: lookup(accountStateCopy, context.state)?.(username ?? "La persona titular") ?? fallback.body, url };
+  return lookup(accountStateCopy, context.state)?.(username ?? "La persona titular") ?? fallback;
 }
 
 const mediaKinds = new Set(["media_pending", "exclusive_pending", "media_submitted", "media_approved", "media_rejected", "exclusive_media"]);
 const documents = { identity: "el documento de identidad", medical: "el examen médico" };
 
-function mediaNotice(kind: string, detail: MobilePushDetail, fallback: MobilePushNotice) {
+function mediaNotice(kind: string, detail: MobilePushDetail, fallback: string) {
   const { context, quantity } = detail;
   const exclusive = kind === "exclusive_pending" || kind === "exclusive_media";
   const count = Math.max(1, quantity);
@@ -125,22 +116,14 @@ function mediaNotice(kind: string, detail: MobilePushDetail, fallback: MobilePus
     rejected: plural ? "Se rechazaron" : "Se rechazó",
   }, state);
   if (!verb) return fallback;
-  const profileId = safeId(context.profile);
-  const accountId = safeId(context.account);
-  const scoped = profileId ? `&perfil=${profileId}` : accountId ? `&cuenta=${accountId}` : "";
-  const url = pending
-    ? `/admin/medios?estado=pending${exclusive ? "&tipo=exclusive" : ""}${scoped}&archivo=${context.media === "video" ? "video" : "image"}`
-    : !exclusive && profileId ? `/mi-cuenta/${profileId}/editar#fotos-y-videos` : fallback.url;
-  return { body: `${verb} ${media}${scope}${state === "pending" ? " para revisión" : ""}.`, url };
+  return `${verb} ${media}${scope}${state === "pending" ? " para revisión" : ""}.`;
 }
 
-function documentNotice(kind: string, detail: MobilePushDetail, fallback: MobilePushNotice) {
+function documentNotice(kind: string, detail: MobilePushDetail, fallback: string) {
   const { context } = detail;
   const name = lookup(documents, context.document);
   if (!name) return fallback;
   const admin = ["identity_pending", "medical_pending", "verification_admin"].includes(kind);
-  const profileId = safeId(context.profile);
-  const url = profileId ? `${admin ? "/admin/anuncios-publicaciones" : "/mi-cuenta"}/${profileId}/editar#documentos-privados` : fallback.url;
   const body = lookup({
     receive: `Se recibió ${name} para revisión.`,
     replace: `Se reemplazó ${name} y quedó en revisión.`,
@@ -150,7 +133,7 @@ function documentNotice(kind: string, detail: MobilePushDetail, fallback: Mobile
     unreviewed: "La verificación de identidad volvió a quedar sin revisar.",
     not_requested: "La revisión médica quedó sin solicitud.",
   }, context.state);
-  return { body: body ?? fallback.body, url };
+  return body ?? fallback;
 }
 
 const eventCopy: Readonly<Record<string, Readonly<Record<string, string>>>> = {
@@ -182,51 +165,44 @@ const eventCopy: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   },
 };
 
-function activityNotice(kind: string, detail: MobilePushDetail, fallback: MobilePushNotice) {
+function activityNotice(detail: MobilePushDetail, fallback: string) {
   const { context } = detail;
   const action = lookup(ADMIN_AUDIT_ACTIONS, context.action);
   if (!action || !context.action) return fallback;
   const actor = handle(context.actor);
   const failure = context.state === "failure";
   const repetitions = detail.quantity > 1 ? ` (${detail.quantity} registros)` : "";
-  const body = failure
+  return failure
     ? `${actor ? `${actor} · ` : ""}Falló la acción «${action}»${repetitions}.`
     : `${actor ? `${actor} ${action[0].toLowerCase() + action.slice(1)}` : action}${repetitions}.`;
-  return { body, url: `/admin/actividad?area=${kind.slice(6)}&action=${encodeURIComponent(context.action)}${failure ? "&result=failure" : ""}#eventos-administrativos` };
 }
 
-export function mobilePushNotice(kind: string, detail?: MobilePushDetail): MobilePushNotice {
-  const fallback = MOBILE_PUSH_MESSAGES[kind];
+export function mobilePushBody(kind: string, detail?: MobilePushDetail): string {
+  const fallback = MOBILE_PUSH_MESSAGES[kind].body;
   if (!detail) return fallback;
   const { context, quantity } = detail;
   if (kind === "registration" || kind === "account_changes") return accountNotice(kind, detail, fallback);
-  if (kind.startsWith("audit_")) return activityNotice(kind, detail, fallback);
+  if (kind.startsWith("audit_")) return activityNotice(detail, fallback);
   if (listingKinds.has(kind)) return listingNotice(kind, detail, fallback);
   if (mediaKinds.has(kind)) return mediaNotice(kind, detail, fallback);
   if (["documents_received", "verification", "identity_pending", "medical_pending", "verification_admin"].includes(kind)) {
     return documentNotice(kind, detail, fallback);
   }
   if (kind === "message") {
-    const conversation = safeId(context.conversation);
-    const body = context.source === "visitor"
+    return context.source === "visitor"
       ? (quantity > 1 ? `Recibiste ${quantity} mensajes en el chat de tu anuncio.` : "Recibiste una consulta en el chat de tu anuncio.")
       : (quantity > 1 ? `Recibiste ${quantity} respuestas en el chat de un anuncio.` : "Recibiste una respuesta en el chat de un anuncio.");
-    return { body, url: conversation ? `/mi-cuenta/mensajes?conversacion=${conversation}` : fallback.url };
   }
   if (kind === "review_received" || kind === "review_pending") {
     const listing = handle(detail.profileHandle);
     const action = kind === "review_pending" ? "Se recibió un comentario para moderar"
       : context.state === "approved" ? "Publicaron un comentario" : "Recibiste un comentario pendiente de moderación";
-    return { body: `${action}${listing ? ` en ${listing}` : ""}.`, url: fallback.url };
+    return `${action}${listing ? ` en ${listing}` : ""}.`;
   }
   if (kind === "city_arrival") {
     const name = handle(detail.profileHandle);
-    const slug = detail.profileSlug && safeId(detail.profileSlug);
     const city = context.city && /^[\p{L}0-9 .'-]{1,80}$/u.test(context.city) ? context.city : null;
-    return {
-      body: city ? `${name ?? "El anuncio que sigues"} volvió a estar disponible en ${city}.` : fallback.body,
-      url: name ? `/perfil/${name}` : slug ? `/perfil/${slug}` : fallback.url,
-    };
+    return city ? `${name ?? "El anuncio que sigues"} volvió a estar disponible en ${city}.` : fallback;
   }
   if (kind === "account_security") {
     const provider = lookup({ google: "Google", apple: "Apple", x: "X" }, context.source);
@@ -236,16 +212,16 @@ export function mobilePushNotice(kind: string, detail?: MobilePushDetail): Mobil
       linked: provider ? `Se vinculó ${provider} a tu cuenta.` : undefined,
       unlinked: provider ? `Se desvinculó ${provider} de tu cuenta.` : undefined,
     }, context.action);
-    return { body: body ?? fallback.body, url: `${fallback.url}#accesos` };
+    return body ?? fallback;
   }
   if (kind === "forum_report" && context.action === "attachment") {
     const file = lookup({ image: "una imagen", video: "un video" }, context.media) ?? "un archivo";
-    return { ...fallback, body: `Se subió ${file} al foro privado para moderación.` };
+    return `Se subió ${file} al foro privado para moderación.`;
   }
   if (kind === "telegram_case") {
     const action = lookup({ observed: "un caso que requiere revisión", warn: "una advertencia", delete: "una eliminación de mensaje",
       restrict: "una restricción", ban: "un veto", unban: "un levantamiento de veto" }, context.action);
-    return { ...fallback, body: action ? `Telegram registró ${action} para moderación.` : fallback.body };
+    return action ? `Telegram registró ${action} para moderación.` : fallback;
   }
-  return { ...fallback, body: lookup(eventCopy[kind] ?? {}, context.action ?? context.state) ?? fallback.body };
+  return lookup(eventCopy[kind] ?? {}, context.action ?? context.state) ?? fallback;
 }

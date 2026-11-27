@@ -13,6 +13,8 @@ import {
 } from "@/lib/admin-audit";
 import { getCurrentAdmin } from "@/lib/auth";
 import { adminHasCapability } from "@/lib/admin-permissions";
+import { mobilePushOpenPath, mobilePushReference } from "@/lib/mobile-push-destination";
+import { canManageSamples } from "@/lib/private-samples";
 import { AdminPageHeading, AdminShell } from "../_components";
 import { AdminPagination, readAdminPage } from "../pagination";
 import { countryName } from "@/lib/session-context";
@@ -22,6 +24,7 @@ export const dynamic = "force-dynamic";
 const PAGE_SIZE = 20;
 
 type ActivitySearchParams = {
+  evento?: string;
   q?: string;
   admin?: string;
   area?: string;
@@ -133,16 +136,28 @@ function entityHref(type: string, id: string | null, label: string | null, retur
 }
 
 export default async function AdminActivityPage({ searchParams }: { searchParams: Promise<ActivitySearchParams> }) {
-  const admin = await getCurrentAdmin();
-  if (!admin) redirect("/api/auth/github/start?return_to=/admin/actividad");
+  const [admin, params] = await Promise.all([getCurrentAdmin(), searchParams]);
+  const eventId = mobilePushReference(params.evento);
+  const eventArea = option(params.area, ADMIN_AUDIT_CATEGORIES);
+  const eventAction = option(params.action, ADMIN_AUDIT_ACTIONS);
+  if (!admin) {
+    const previous = new URLSearchParams();
+    if (eventId) previous.set("evento", eventId);
+    if (eventArea) previous.set("area", eventArea);
+    if (eventAction) previous.set("action", eventAction);
+    if (params.result === "failure") previous.set("result", "failure");
+    const returnTo = previous.size ? `/admin/actividad?${previous}#eventos-administrativos` : "/admin/actividad";
+    redirect(`/api/auth/github/start?return_to=${encodeURIComponent(returnTo)}`);
+  }
   if (!adminHasCapability(admin, "audit.view")) redirect("/admin/acceso-denegado?reason=permission");
-  const [db, params] = await Promise.all([getDb(), searchParams]);
+  const db = await getDb();
   const result: "" | "success" | "failure" = params.result === "success" || params.result === "failure" ? params.result : "";
   const filters = {
+    evento: eventId ?? "",
     q: (params.q ?? "").trim().slice(0, 120),
     admin: (params.admin ?? "").trim(),
-    area: option(params.area, ADMIN_AUDIT_CATEGORIES),
-    action: option(params.action, ADMIN_AUDIT_ACTIONS),
+    area: eventArea,
+    action: eventAction,
     entity: option(params.entity, ADMIN_AUDIT_ENTITY_TYPES),
     result,
     from: dateValue(params.from),
@@ -150,6 +165,7 @@ export default async function AdminActivityPage({ searchParams }: { searchParams
     order: params.order === "oldest" ? "oldest" : "newest",
   };
   const conditions: SQL[] = [];
+  if (eventId) conditions.push(eq(adminAuditLogs.id, eventId));
   if (filters.q) {
     const pattern = `%${filters.q.toLocaleLowerCase("es-CL")}%`;
     const textSearch = or(
@@ -244,7 +260,8 @@ export default async function AdminActivityPage({ searchParams }: { searchParams
   const query = new URLSearchParams();
   for (const [key, value] of Object.entries(filters)) if (value && !(key === "order" && value === "newest")) query.set(key === "q" ? "q" : key, value);
   const returnTo = `/admin/actividad${query.size ? `?${query}` : ""}`;
-  const hasFilters = Boolean(filters.q || filters.admin || filters.area || filters.action || filters.entity || filters.result || filters.from || filters.to || filters.order === "oldest");
+  const hasFilters = Boolean(eventId || filters.q || filters.admin || filters.area || filters.action || filters.entity || filters.result || filters.from || filters.to || filters.order === "oldest");
+  const canOpenSample = canManageSamples(admin);
 
   return <AdminShell user={admin}><div className="admin-content">
     <AdminPageHeading eyebrow="TRAZABILIDAD" title="Historial administrativo" description="Registro cronológico de accesos, moderación y cambios realizados por cada administrador. Las contraseñas, tokens y claves privadas nunca se guardan en esta bitácora." backHref="/admin" />
@@ -293,7 +310,9 @@ export default async function AdminActivityPage({ searchParams }: { searchParams
     </form>
     <p className="admin-filter-summary">Mostrando {rows.length} de {total} registros{total > PAGE_SIZE ? ` · página ${page} de ${totalPages}` : ""}.</p>
     {rows.length ? <section className="admin-audit-list" aria-label="Eventos administrativos">{rows.map((row) => {
-      const href = entityHref(row.entityType, row.entityId, row.entityLabel, returnTo);
+      const href = row.entityType === "sample" && canOpenSample && Object.hasOwn(ADMIN_AUDIT_CATEGORIES, row.category)
+        ? mobilePushOpenPath(`audit_${row.category}`, { audit: row.id })
+        : entityHref(row.entityType, row.entityId, row.entityLabel, returnTo);
       return <article key={row.id}>
         <div className="admin-audit-marker" aria-hidden="true" />
         <div className="admin-audit-event">

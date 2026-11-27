@@ -49,6 +49,8 @@ La base usa React 19, convenciones App Router de Next 16 y compilación Vinext/V
 
 En iOS/iPadOS a partir de 18.4 se usa Web Push declarativo cuando está disponible. El botón de prueba entrega inmediatamente al proveedor con una pausa de un minuto por dispositivo. Su resultado indica aceptación, rechazo o necesidad de renovar. Los avisos automáticos mantienen el cron y usan el mismo formato cifrado y transporte.
 
+`lib/mobile-push-destination.ts` genera la entrada común para ambas plataformas. `lib/mobile-push-navigation.ts` consulta el registro actual y aplica los permisos de la persona que abre el aviso. Los dos paneles validan el tipo de sesión y conservan el destino durante el inicio de sesión. Las instalaciones con el service worker anterior siguen entrando por `/admin/actividad` o `/mi-cuenta` y su parámetro `aviso_movil` deriva a la misma resolución.
+
 ### Registro, acceso y sesiones
 
 `app/api/auth` → `lib/auth.ts` y módulos del proveedor → `users`, identidades, tokens e intentos → cookie de sesión y preparación de contexto del navegador.

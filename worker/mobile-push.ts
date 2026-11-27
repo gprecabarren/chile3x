@@ -2,7 +2,7 @@ import { mobilePushKeys } from "../lib/mobile-push-keys";
 import { mobilePushPayload, MOBILE_PUSH_MESSAGES, readMobilePushSubscription } from "../lib/mobile-push-policy";
 import { canDeliverMobilePush } from "../lib/mobile-push-options";
 import type { MobilePushContext, MobilePushDetail } from "../lib/mobile-push-copy";
-import { adminHasCapability, isAdminAccessLevel } from "../lib/admin-permissions";
+import { isAdminAccessLevel } from "../lib/admin-permissions";
 
 type PushEnv = Pick<Env, "DB" | "X_SETTINGS_ENCRYPTION_KEY">;
 type PushJob = { device_id: string; kind: string; revision: string };
@@ -15,7 +15,6 @@ type DeliveryDevice = PushDevice & PushJob & {
   context: string | null;
   quantity: number;
   profile_handle: string | null;
-  profile_slug: string | null;
   account_handle: string | null;
 };
 const DELIVERY_TTL = 1800;
@@ -65,7 +64,7 @@ export async function deliverMobilePush(env: PushEnv) {
     // Recheck the current permissions and target as close to delivery as
     // possible. A queued alert never confers access to a transferred listing.
     const devices = await env.DB.prepare(`SELECT d.id,d.endpoint,d.public_key,d.auth_secret,d.audit_enabled,d.enabled_kinds,u.role,a.access_level,
-        p.device_id,p.kind,p.revision,p.context,p.quantity,target.handle AS profile_handle,target.slug AS profile_slug,account.username AS account_handle
+        p.device_id,p.kind,p.revision,p.context,p.quantity,target.handle AS profile_handle,account.username AS account_handle
       FROM json_each(?) claim
       JOIN mobile_push_pending p ON p.device_id=claim.value->>0 AND p.kind=claim.value->>1 AND p.revision=claim.value->>2
       JOIN mobile_push_devices d ON d.id=p.device_id
@@ -105,9 +104,7 @@ export async function deliverMobilePush(env: PushEnv) {
         context: JSON.parse(device.context) as MobilePushContext,
         quantity: device.quantity,
         profileHandle: device.profile_handle,
-        profileSlug: device.profile_slug,
         accountHandle: device.account_handle,
-        canManageAccounts: adminHasCapability(accessLevel ? { accessLevel } : null, "accounts.manage"),
       } : undefined;
       const result = await sendMobilePush(env.DB, keys, device, job.kind, detail, job.revision);
       return result === "retry" ? null : [job.device_id, job.kind, job.revision];

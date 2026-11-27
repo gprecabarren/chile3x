@@ -34,6 +34,23 @@ async function render(path = "/", headers = {}) {
   );
 }
 
+test("mobile push entry points preserve the private destination through sign-in", async () => {
+  const adminTarget = "/admin/avisos-moviles/abrir?tipo=audit_profiles&id=audit_qa";
+  const accountTarget = "/mi-cuenta/avisos-moviles/abrir?tipo=message&id=conversation_qa";
+  for (const [target, entry, panel] of [[adminTarget, "/api/auth/github/start", "/admin/actividad"], [accountTarget, "/ingresar", "/mi-cuenta"]]) {
+    const legacy = await render(`${panel}?${new URLSearchParams({ aviso_movil: target.split("?")[1] })}`);
+    assert.equal(legacy.status, 303);
+    assert.equal(legacy.headers.get("location"), `http://localhost${target}`);
+    const response = await render(target);
+    assert.equal(response.status, 303);
+    const location = new URL(response.headers.get("location"));
+    assert.equal(location.pathname, entry);
+    assert.equal(location.searchParams.get("return_to"), target);
+    assert.match(response.headers.get("cache-control"), /private, no-store/);
+    assert.match(response.headers.get("x-robots-tag"), /noindex/);
+  }
+});
+
 test("legacy network-derived city is ignored until a new trusted city is saved", async () => {
   const legacy = await render("/", { cookie: "chile3x_preferred_city=santiago-centro" });
   assert.equal(legacy.status, 200);

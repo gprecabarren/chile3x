@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Link from "@/app/NavigationLink";
 import "./account-workspace.css";
 import { ActionIcon } from "@/app/ActionIcon";
+import { useMobilePushAnchor } from "@/app/useMobilePushAnchor";
 
 export function AccountWorkspace({ brand, toolbarBrand, navigation, identity, children }: {
   brand: ReactNode;
@@ -13,6 +14,7 @@ export function AccountWorkspace({ brand, toolbarBrand, navigation, identity, ch
   identity: ReactNode;
   children: ReactNode;
 }) {
+  useMobilePushAnchor();
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const sidebar = useRef<HTMLElement>(null);

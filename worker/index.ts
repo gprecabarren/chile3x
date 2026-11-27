@@ -19,6 +19,7 @@ import { VISUAL_THEME_HEADER } from "../lib/site-theme-policy";
 import { adminMutationResponse } from "./admin-mutation-response";
 import { isSamplePath,PRIVATE_SAMPLE_HEADER,PRIVATE_SAMPLES_ENABLED } from "../lib/private-sample-policy";
 import { deliverMobilePush, purgeExpiredMobilePush } from "./mobile-push";
+import { mobilePushRedirect, resolveLegacyMobilePush } from "../lib/mobile-push-destination";
 
 const availableCitySlugs = new Set(cityDirectory.map(city => city.citySlug));
 
@@ -38,7 +39,7 @@ function withSecurityHeaders(response: Response, pathname = "", privateDocument 
   // Keep this compatible with Google Identity popups while isolating the
   // top-level page from unrelated cross-origin windows.
   headers.set("cross-origin-opener-policy", "same-origin-allow-popups");
-  const privateCallback = pathname === "/api/auth/verificar-correo" || pathname === "/api/auth/github/callback";
+  const privateCallback = pathname === "/api/auth/verificar-correo" || pathname === "/api/auth/github/callback" || headers.get("referrer-policy") === "no-referrer";
   headers.set("referrer-policy", privateCallback ? "no-referrer" : "strict-origin-when-cross-origin");
   if(isSamplePath(pathname)) {
     headers.set("cache-control","private, no-store, max-age=0");
@@ -127,6 +128,9 @@ const worker = {
     if (sessionConflict) return withSecurityHeaders(sessionConflict, url.pathname, true);
     const verificationBlock = privateSample?null:await enforceEmailVerification(request, env.DB);
     if (verificationBlock) return withSecurityHeaders(verificationBlock, url.pathname, true);
+
+    const notificationPath = request.method === "GET" ? resolveLegacyMobilePush(url) : null;
+    if (notificationPath) return withSecurityHeaders(mobilePushRedirect(request, notificationPath), url.pathname, true);
 
     const uploadRequest = await limitMultipartUpload(request);
     if (uploadRequest instanceof Response) return withSecurityHeaders(uploadRequest, url.pathname, true);

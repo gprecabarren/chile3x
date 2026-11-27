@@ -98,7 +98,7 @@ const options: Record<string, PushOption> = {
 const legacyNotices: Record<string, MobilePushNotice> = {
   moderation: { body: "Hay novedades para revisar.", url: `${adminNotifications}#notificaciones` },
   audit: { body: "Abre el historial para consultar la acción registrada.", url: `${activity}#eventos-administrativos` },
-  test: { body: "Tu dispositivo recibe las notificaciones de Chile3X.", url: "/" },
+  test: { body: "Tu dispositivo recibe las notificaciones de Chile3X.", url: "/mi-cuenta/avisos-moviles" },
 };
 
 export const MOBILE_PUSH_MESSAGES: Readonly<Record<string, MobilePushNotice>> = {
@@ -107,11 +107,26 @@ export const MOBILE_PUSH_MESSAGES: Readonly<Record<string, MobilePushNotice>> = 
 };
 
 function availableOptions(viewer: MobilePushViewer) {
-  return Object.entries(options).filter(([, option]) => {
-    if (viewer.role !== "admin") return option.audience === "account" && (!option.testerOnly || viewer.role === "tester");
-    const admin = viewer.accessLevel ? { accessLevel: viewer.accessLevel } : null;
-    return option.audience === "admin" && option.capabilities?.every(capability => adminHasCapability(admin, capability));
-  });
+  return Object.entries(options).filter(([, option]) => viewerCanOpen(option, viewer));
+}
+
+function viewerCanOpen(option: PushOption, viewer: MobilePushViewer) {
+  if (viewer.role !== "admin") return option.audience === "account" && (!option.testerOnly || viewer.role === "tester");
+  const admin = viewer.accessLevel ? { accessLevel: viewer.accessLevel } : null;
+  return option.audience === "admin" && option.capabilities?.every(capability => adminHasCapability(admin, capability));
+}
+
+export function mobilePushAudience(kind: string) {
+  if (kind === "moderation" || kind === "audit") return "admin";
+  return Object.hasOwn(options, kind) ? options[kind].audience : null;
+}
+
+export function canOpenMobilePush(kind: string, viewer: MobilePushViewer) {
+  if (kind === "test") return availableOptions(viewer).length > 0;
+  if (kind === "moderation" || kind === "audit") {
+    return viewer.role === "admin" && adminHasCapability(viewer.accessLevel ? { accessLevel: viewer.accessLevel } : null, "audit.view");
+  }
+  return Object.hasOwn(options, kind) && Boolean(viewerCanOpen(options[kind], viewer));
 }
 
 export function mobilePushSections(viewer: MobilePushViewer): MobilePushSection[] {

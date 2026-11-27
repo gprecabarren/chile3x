@@ -896,6 +896,11 @@ footer span { grid-column: 1 / -1; padding-top: 24px; border-top: 1px solid #272
 }
 .admin-profile-editor h1, .admin-profile-editor .admin-heading p { overflow-wrap: anywhere; }
 #datos-del-anuncio, #documentos-privados, #historias, #fotos-y-videos { scroll-margin-top: 24px; }
+:where(.admin-content, .account-content) :is(#compartir-muestra, #papelera-muestra, #contenido-desbloqueado, #fotos-y-videos, #documentos-privados,
+  #comentarios-recibidos, #resenas-enviadas, #denuncias, #adjuntos-pendientes, #accesos, .forum-post[id], [id^="reporte-"], [id^="ficha-"],
+  [id^="resena-"], [id^="recibida-"], [id^="enviada-"], [id^="traspaso-"], [id^="caso-"], [id^="coleccion-"], [id^="adjunto-"]) {
+  scroll-margin-top: 92px;
+}
 @media (max-width: 620px) { .profile-editor-shortcuts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }.profile-editor-shortcuts .button { min-width: 0; padding: 10px; font-size: 11px; } }
 
 /* Agenda y contenido exclusivo. */

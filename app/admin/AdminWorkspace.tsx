@@ -5,8 +5,10 @@ import { useEffect,useRef,useState,type ReactNode } from "react";
 import Link from "@/app/NavigationLink";
 import "./admin-workspace.css";
 import { ActionIcon } from "@/app/ActionIcon";
+import { useMobilePushAnchor } from "@/app/useMobilePushAnchor";
 
 export function AdminWorkspace({brand,toolbarBrand,navigation,identity,children}:{brand:ReactNode;toolbarBrand:ReactNode;navigation:ReactNode;identity:ReactNode;children:ReactNode}){
+ useMobilePushAnchor();
  const [collapsed,setCollapsed]=useState(false),[mobileOpen,setMobileOpen]=useState(false);
  const sidebar=useRef<HTMLElement>(null),mobileToggle=useRef<HTMLButtonElement>(null),closeButton=useRef<HTMLButtonElement>(null);
  useEffect(()=>{const media=window.matchMedia('(min-width:1100px)');const changed=()=>{if(media.matches)setMobileOpen(false);};media.addEventListener('change',changed);return()=>media.removeEventListener('change',changed);},[]);

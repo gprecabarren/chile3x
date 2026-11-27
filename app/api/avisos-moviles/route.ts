@@ -84,7 +84,7 @@ export async function POST(request: Request) {
         ? reply({ error: "Espera un minuto antes de enviar otra prueba." }, 429)
         : reply({ error: "Activa primero las notificaciones de este dispositivo.", reconnect: true }, 409);
     }
-    const delivery = await sendMobilePush(db, keys, device, "test");
+    const delivery = await sendMobilePush(db, keys, device, "test", { context: { source: user.role }, quantity: 1 });
     if (delivery === "accepted") return reply({ accepted: true });
     if (delivery === "expired") {
       return reply({ error: "La suscripción venció. Vuelve a activar las notificaciones en este dispositivo.", reconnect: true }, 409);

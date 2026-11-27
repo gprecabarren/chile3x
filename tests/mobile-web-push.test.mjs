@@ -14,6 +14,7 @@ const hooks = registerHooks({
   },
 });
 const { mobilePushPayload, MOBILE_PUSH_MESSAGES, readMobilePushSubscription } = await import("../lib/mobile-push-policy.ts");
+const { readMobilePushLink, resolveLegacyMobilePush } = await import("../lib/mobile-push-destination.ts");
 const { mobilePushKeys } = await import("../lib/mobile-push-keys.ts");
 const { deliverMobilePush } = await import("../worker/mobile-push.ts");
 const { canDeliverMobilePush, effectiveMobilePushPreferences, mobilePushSections, readMobilePushPreferences } = await import("../lib/mobile-push-options.ts");
@@ -214,8 +215,8 @@ test("real Apple and Chromium payload formats identify audit actions, accounts a
       INSERT INTO users(id,email,username,creation_source) VALUES ('new-account','private-address@example.invalid','qa-cliente','self');
       UPDATE users SET self_disabled_at=CURRENT_TIMESTAMP,is_active=0 WHERE id='new-account';
       INSERT INTO admin_audit_logs(id,actor_email,actor_github_login,category,action,outcome,entity_type,summary) VALUES
-        ('secret-1','private-admin@example.invalid','qa-admin','accounts','account.password_update','success','account','clave privada'),
-        ('secret-2','private-admin@example.invalid','qa-admin','accounts','account.reset_link','failure','account','enlace privado');
+        ('audit-pass','private-admin@example.invalid','qa-admin','accounts','account.password_update','success','account','clave privada'),
+        ('audit-reset','private-admin@example.invalid','qa-admin','accounts','account.reset_link','failure','account','enlace privado');
       INSERT INTO profile_media(id,profile_id,media_type,r2_key) VALUES
         ('p-photo-1','push-profile','image','secret-image-1'),('p-photo-2','push-profile','image','secret-image-2'),
         ('p-video','push-profile','video','secret-video');
@@ -263,10 +264,10 @@ test("real Apple and Chromium payload formats identify audit actions, accounts a
         assert.equal(payload.body, payload.notification.body);
       }
       const notice = kind => received.find(({ payload }) => payload.kind === kind).payload;
-      assert.equal(notice("registration").notification.navigate, "https://chile3x.cl/admin/cuentas/new-account");
-      assert.equal(notice("identity_pending").notification.navigate, "https://chile3x.cl/admin/anuncios-publicaciones/push-profile/editar#documentos-privados");
-      assert.equal(notice("identity_pending").url, "/admin/actividad");
-      assert.ok(notice("audit_accounts").notification.navigate.includes("&action=account."));
+      assert.equal(notice("registration").notification.navigate, "https://chile3x.cl/admin/avisos-moviles/abrir?tipo=registration&id=new-account");
+      assert.equal(notice("identity_pending").notification.navigate, "https://chile3x.cl/admin/avisos-moviles/abrir?tipo=identity_pending&id=push-profile");
+      assert.equal(resolveLegacyMobilePush(new URL(notice("identity_pending").url, "https://chile3x.cl")), notice("identity_pending").destination);
+      assert.match(notice("audit_accounts").notification.navigate, /\?tipo=audit_accounts&id=audit-(pass|reset)$/);
     }
   } finally { db.close(); }
 });
@@ -325,8 +326,8 @@ test("account alerts distinguish decisions, secure access changes and the chat l
       "Se creó una contraseña para tu cuenta.",
       "Se retiró una vinculación de agencia o su permiso de gestión.",
     ].sort());
-    assert.equal(notices[0].notification.navigate, "https://chile3x.cl/mi-cuenta/mensajes?conversacion=push-chat");
-    assert.equal(notices[1].notification.navigate, "https://chile3x.cl/mi-cuenta/push-profile/editar#fotos-y-videos");
+    assert.equal(notices[0].notification.navigate, "https://chile3x.cl/mi-cuenta/avisos-moviles/abrir?tipo=message&id=push-chat");
+    assert.equal(notices[1].notification.navigate, "https://chile3x.cl/mi-cuenta/avisos-moviles/abrir?tipo=media_approved&id=push-profile");
     assert.doesNotMatch(JSON.stringify(notices), /Contenido confidencial|private-hash|identity-key|example\.invalid/);
   } finally { db.close(); }
 });
@@ -425,6 +426,7 @@ test("subscription providers and service worker destinations stay restricted", a
     const notice = mobilePushPayload(kind, "https://chile3x.cl");
     assert.equal(notice.web_push, 8030);
     assert.equal(notice.notification.navigate, "https://chile3x.cl" + (notice.destination ?? notice.url));
+    assert.equal(resolveLegacyMobilePush(new URL(notice.url, "https://chile3x.cl")), notice.destination);
     assert.match(notice.notification.icon, /chile3x-icon-black-192-\d+\.png$/);
     handlers.get("push")({ data: { json: () => notice }, waitUntil: () => {} });
   }
@@ -441,7 +443,62 @@ test("subscription providers and service worker destinations stay restricted", a
     notification: { ...notices.at(-1), close() {} }, waitUntil: promise => { opening = promise; },
   });
   await opening;
-  assert.deepEqual(opened, ["https://chile3x.cl/admin/anuncios-publicaciones/prf_example/editar#documentos-privados"]);
+  assert.deepEqual(opened, ["https://chile3x.cl/admin/avisos-moviles/abrir?tipo=medical_pending&id=prf_example"]);
+});
+
+test("sample audit notices carry the exact event that referred to the sample", () => {
+  const db = fixture();
+  try {
+    db.exec(`
+      UPDATE mobile_push_devices SET audit_enabled=1 WHERE id='test_moderator';
+      INSERT INTO admin_audit_logs(id,actor_email,actor_github_login,category,action,entity_type,entity_id,summary,after_data)
+      VALUES ('audit-share','qa@example.invalid','qa','profiles','sample.share','sample','sam-0','Enlace guardado','{"token":"private-key"}'),
+        ('audit-upload','qa@example.invalid','qa','media','sample.upload','sample','sam-0','Archivo','{"r2Key":"private-file"}');
+    `);
+    for (const [kind, id] of [["audit_profiles", "audit-share"], ["audit_media", "audit-upload"]]) {
+      const queued = db.prepare("SELECT context FROM mobile_push_pending WHERE device_id='test_moderator' AND kind=?").get(kind);
+      const push = mobilePushPayload(kind, "https://chile3x.cl", { context: JSON.parse(queued.context), quantity: 1 });
+      const target = new URL(push.notification.navigate);
+      assert.equal(target.pathname, "/admin/avisos-moviles/abrir");
+      assert.deepEqual(readMobilePushLink(target.searchParams, "admin"), { kind, id, action: null, file: null });
+      assert.doesNotMatch(JSON.stringify(push), /private-key|private-file|example\.invalid/);
+    }
+    const invalid = readMobilePushLink(new URLSearchParams({ tipo: "audit_profiles", id: "/admin/muestras", accion: "unknown" }), "admin");
+    assert.deepEqual(invalid, { kind: "audit_profiles", id: null, action: null, file: null });
+    assert.equal(readMobilePushLink(new URLSearchParams({ tipo: "audit_profiles" }), "account").kind, "test");
+  } finally { db.close(); }
+});
+
+test("notification click navigates an already-open panel and corrects a cold start at home", async () => {
+  const handlers = new Map();
+  const calls = [];
+  let windows = [];
+  const front = { url: "https://chile3x.cl/", navigate: async url => {
+    calls.push(["navigate", url]);
+    return { focus: async () => calls.push(["focus", url]) };
+  } };
+  runInNewContext(readFileSync("public/mobile-push-worker.js", "utf8"), {
+    URL,
+    clients: {
+      claim: async () => {},
+      matchAll: async () => windows,
+      openWindow: async url => { calls.push(["open", url]); return front; },
+    },
+    self: { location: { origin: "https://chile3x.cl" }, addEventListener: (type, callback) => handlers.set(type, callback) },
+  });
+  const target = "https://chile3x.cl/admin/avisos-moviles/abrir?tipo=audit_media&id=audit-upload";
+  const click = async notification => {
+    let result;
+    handlers.get("notificationclick")({ notification: { ...notification, close() {} }, waitUntil: promise => { result = promise; } });
+    await result;
+  };
+  await click({ navigate: target });
+  assert.deepEqual(calls.splice(0), [["open", target], ["navigate", target], ["focus", target]]);
+  windows = [{ ...front, url: "https://chile3x.cl/admin" }];
+  await click({ data: { url: new URL(target).pathname + new URL(target).search } });
+  assert.deepEqual(calls.splice(0), [["navigate", target], ["focus", target]]);
+  await click({ navigate: "https://example.invalid/admin/avisos-moviles/abrir" });
+  assert.deepEqual(calls, []);
 });
 
 test("Cloudflare runtime delivers an encrypted test to Apple and reports the provider response", async () => {

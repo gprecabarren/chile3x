@@ -10,6 +10,7 @@ import {
 } from "@/db/schema";
 import { getCurrentAdmin } from "@/lib/auth";
 import { adminHasCapability } from "@/lib/admin-permissions";
+import { mobilePushReference } from "@/lib/mobile-push-destination";
 import { privatePageMetadata } from "@/lib/seo";
 import { AdminShell, AdminPageHeading } from "../_components";
 import { ActionAnchor, ActionButton } from "@/app/ActionButton";
@@ -26,7 +27,7 @@ export const metadata = privatePageMetadata({
 export default async function Page({
   searchParams,
 }: {
-  searchParams: Promise<{ message?: string; error?: string }>;
+  searchParams: Promise<{ message?: string; error?: string; traspaso?: string }>;
 }) {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/api/auth/github/start?return_to=/admin/agencias");
@@ -37,12 +38,14 @@ export default async function Page({
     redirect("/admin/acceso-denegado?reason=permission");
   const db = await getDb(),
     query = await searchParams;
+  const focusedClaim = mobilePushReference(query.traspaso);
   const claims = await db
     .select()
     .from(agencyProfileClaims)
     .where(
       and(
         inArray(agencyProfileClaims.status, ["pending", "accepted"]),
+        focusedClaim ? eq(agencyProfileClaims.id, focusedClaim) : undefined,
         sql`${agencyProfileClaims.expiresAt}>${Date.now()}`,
       ),
     )
@@ -110,7 +113,7 @@ export default async function Page({
               u = accounts.find((u) => u.id === c.targetUserId);
             if (!p) return null;
             return (
-              <article key={c.id}>
+              <article key={c.id} id={`traspaso-${c.id}`}>
                 <h3>
                   {p.displayName} · {a?.displayName ?? "Agencia"}
                 </h3>

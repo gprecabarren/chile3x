@@ -26,7 +26,7 @@ function cleanMessage(value: unknown) {
   return value.replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/g, "").trim().slice(0, MESSAGE_MAX_LENGTH);
 }
 
-export async function listMessageConversations(userId: string) {
+export async function listMessageConversations(userId: string, focusedId?: string) {
   const db = await getDb();
   const currentRole = sql<"visitor" | "owner">`case when ${messageConversations.ownerUserId} = ${userId} then 'owner' else 'visitor' end`;
   const otherUserId = sql<string | null>`case when ${messageConversations.ownerUserId} = ${userId} then ${messageConversations.visitorUserId} else ${messageConversations.ownerUserId} end`;
@@ -58,7 +58,7 @@ export async function listMessageConversations(userId: string) {
       eq(messageConversationPreferences.userId, userId),
     ))
     .where(or(eq(messageConversations.visitorUserId, userId), eq(messageConversations.ownerUserId, userId)))
-    .orderBy(desc(messageConversations.lastMessageAt))
+    .orderBy(...(focusedId ? [desc(sql`${messageConversations.id}=${focusedId}`)] : []), desc(messageConversations.lastMessageAt))
     .limit(100);
 }
 

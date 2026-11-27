@@ -43,7 +43,7 @@ export default async function MyReportsPage() {
   return <AccountShell user={user}><div className="account-content"><Link className="page-back-link" href="/mi-cuenta">← Volver a mi cuenta</Link><AccountHeading eyebrow="SEGURIDAD Y CONFIANZA" title="Mis reportes" description="Revisa los reportes que enviaste, su estado y los pantallazos privados que adjuntaste." />
     {rows.length ? <section className="account-report-list">{rows.map(({ report, profileName, profileSlug, profileHandle, city }) => {
       const screenshots = evidenceByReport.get(report.id) ?? [];
-      return <article key={report.id}>
+      return <article key={report.id} id={`reporte-${report.id}`}>
         <header><div><span className={`account-report-status is-${report.status}`}>{statusLabels[report.status]}</span><h2>{profileName}</h2><p>{city} · {new Intl.DateTimeFormat("es-CL", { dateStyle: "medium", timeStyle: "short" }).format(new Date(report.createdAt))}</p></div><Link href={profilePublicPath({ handle: profileHandle, slug: profileSlug })}>Abrir anuncio</Link></header>
         <dl><div><dt>Motivo</dt><dd>{reasonLabels[report.reason]}</dd></div><div><dt>Estado</dt><dd>{report.status === "pending" ? "Nuestro equipo aún no revisa este reporte." : "El reporte fue actualizado por el equipo de Chile3X."}</dd></div></dl>
         <blockquote>{report.body}</blockquote>

@@ -1,4 +1,4 @@
-import { and, desc, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { ActionAnchor, ActionButton } from "@/app/ActionButton";
 import { cityDirectory, regions } from "@/app/locations";
@@ -9,6 +9,7 @@ import { adminAuditDate, adminAuditInstant } from "@/lib/admin-audit-date";
 import { chileDayBoundary } from "@/lib/chile-date-boundary";
 import { intakeListHref, readIntakeFilters } from "@/lib/private-sample-intake-filters";
 import { SAMPLE_INTAKES_ADMIN_PATH } from "@/lib/private-sample-policy";
+import { mobilePushReference } from "@/lib/mobile-push-destination";
 import { canManageSamples } from "@/lib/private-samples";
 import { privatePageMetadata } from "@/lib/seo";
 import { AdminShell, AdminPageHeading } from "../../_components";
@@ -28,10 +29,13 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   if (!admin) redirect(`/api/auth/github/start?return_to=${SAMPLE_INTAKES_ADMIN_PATH}`);
   if (!canManageSamples(admin)) redirect("/admin/acceso-denegado?reason=permission");
 
-  const filters = readIntakeFilters(await searchParams);
+  const query = await searchParams;
+  const filters = readIntakeFilters(query);
+  const focused = mobilePushReference(query.ficha);
   const { page, q, cities, status, from, to } = filters;
   const { id, displayName, city, accountEmail, createdAt, processedAt, sampleId } = privateSampleIntakes;
   const conditions: SQL[] = [];
+  if (focused) conditions.push(eq(id, focused));
   if (q) {
     // SQLite lower() folds ASCII only, so also normalize accented Spanish letters.
     let name = sql`lower(${displayName})`;
@@ -86,7 +90,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
       {reversedDates && <p className="admin-notice" role="alert">La fecha «Recibida hasta» debe ser igual o posterior a «Recibida desde».</p>}
     </form>
     {!reversedDates && <section className="samples-list" aria-label="Resultados de fichas">
-      {rows.slice(0, pageSize).map(row => <article key={row.id} className="sample-list-card">
+      {rows.slice(0, pageSize).map(row => <article key={row.id} id={`ficha-${row.id}`} className="sample-list-card">
         <header className="sample-row-heading">
           <div><h2>{row.displayName}</h2><p>{row.city} · <time dateTime={adminAuditInstant(row.createdAt)}>{adminAuditDate(row.createdAt)}</time></p></div>
           <span className={`sample-status ${row.processedAt ? "is-active" : "is-unshared"}`}>{row.processedAt ? "Gestionada" : "Pendiente de gestionar"}</span>

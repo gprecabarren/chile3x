@@ -14,6 +14,7 @@ import {
 } from "@/db/schema";
 import { getCurrentAdmin } from "@/lib/auth";
 import { adminHasCapability } from "@/lib/admin-permissions";
+import { mobilePushReference } from "@/lib/mobile-push-destination";
 import { TelegramLinkLauncher } from "@/app/TelegramLinkLauncher";
 import { getTelegramConfiguration, telegramIdentityLabel } from "@/lib/telegram";
 import { latestTelegramLinkAttempt } from "@/lib/telegram-linking";
@@ -72,7 +73,7 @@ async function telegramWebhookHealth(token: string): Promise<WebhookHealth> {
   }
 }
 
-export default async function AdminTelegramPage({ searchParams }: { searchParams: Promise<{ notice?: string; case_status?: string; case_action?: string; case_severity?: string; case_q?: string }> }) {
+export default async function AdminTelegramPage({ searchParams }: { searchParams: Promise<{ notice?: string; case_status?: string; case_action?: string; case_severity?: string; case_q?: string; case_id?: string }> }) {
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/api/auth/github/start?return_to=/admin/telegram");
   if (!adminHasCapability(admin, "telegram.view")) redirect("/admin/acceso-denegado?reason=permission");
@@ -85,7 +86,9 @@ export default async function AdminTelegramPage({ searchParams }: { searchParams
   const caseAction = ["observed", "warn", "delete", "restrict", "ban", "unban"].includes(query.case_action ?? "") ? query.case_action as "observed" | "warn" | "delete" | "restrict" | "ban" | "unban" : "";
   const caseSeverity = ["low", "medium", "high", "critical"].includes(query.case_severity ?? "") ? query.case_severity as "low" | "medium" | "high" | "critical" : "";
   const caseSearch = query.case_q?.trim().slice(0, 80) ?? "";
+  const caseId = mobilePushReference(query.case_id);
   const moderationFilters: SQL<unknown>[] = [];
+  if (caseId) moderationFilters.push(eq(telegramModerationCases.id, caseId));
   if (caseStatus) moderationFilters.push(eq(telegramModerationCases.status, caseStatus));
   if (caseAction) moderationFilters.push(eq(telegramModerationCases.action, caseAction));
   if (caseSeverity) moderationFilters.push(eq(telegramModerationCases.severity, caseSeverity));
@@ -216,9 +219,9 @@ export default async function AdminTelegramPage({ searchParams }: { searchParams
         <label>Estado<select name="case_status" defaultValue={caseStatus}><option value="">Todos</option><option value="open">Abierto</option><option value="resolved">Cerrado</option><option value="dismissed">Descartado</option></select></label>
         <label>Medida<select name="case_action" defaultValue={caseAction}><option value="">Todas</option><option value="observed">Observación</option><option value="warn">Advertencia</option><option value="delete">Mensaje eliminado</option><option value="restrict">Restricción</option><option value="ban">Veto</option><option value="unban">Veto retirado</option></select></label>
         <label>Gravedad<select name="case_severity" defaultValue={caseSeverity}><option value="">Todas</option><option value="low">Baja</option><option value="medium">Media</option><option value="high">Alta</option><option value="critical">Crítica</option></select></label>
-        <div><ActionButton className="button button-primary" type="submit">Aplicar filtros</ActionButton>{(caseSearch || caseStatus || caseAction || caseSeverity) && <Link className="button button-outline" href="/admin/telegram#moderacion">Limpiar</Link>}</div>
+        <div><ActionButton className="button button-primary" type="submit">Aplicar filtros</ActionButton>{(caseId || caseSearch || caseStatus || caseAction || caseSeverity) && <Link className="button button-outline" href="/admin/telegram#moderacion">Limpiar</Link>}</div>
       </form>
-      {cases.length ? <div className="telegram-case-list">{cases.map((item) => <article key={item.id} className={item.status === "open" ? "is-open" : undefined}><header><div><span>{item.severity} · {item.automated ? "Automático" : "Manual"}</span><h3>{item.telegramUsername ? `@${item.telegramUsername}` : `Telegram ${item.telegramUserId}`}</h3></div><b>{item.status}</b></header><p>{item.reason}</p>{item.evidenceSnippet && <blockquote>{item.evidenceSnippet}</blockquote>}<small>{date(item.createdAt)} · Acción: {item.action}</small>{canModerate && item.status === "open" && <form action={`/api/admin/telegram/moderacion/${encodeURIComponent(item.id)}`} method="post"><ActionButton className="button button-outline" name="intent" value="resolve" type="submit">Cerrar caso</ActionButton><ActionButton className="button button-outline" name="intent" value="dismiss" type="submit">Descartar</ActionButton><ActionButton className="button button-danger" name="intent" value="ban" type="submit">Vetar en Telegram</ActionButton></form>}{canModerate && item.action === "ban" && <form action={`/api/admin/telegram/moderacion/${encodeURIComponent(item.id)}`} method="post"><ActionButton className="button button-outline" name="intent" value="unban" type="submit">Retirar veto</ActionButton></form>}</article>)}</div> : <p className="telegram-empty">{caseSearch || caseStatus || caseAction || caseSeverity ? "Ningún caso coincide con los filtros." : "No existen medidas de moderación registradas."}</p>}
+      {cases.length ? <div className="telegram-case-list">{cases.map((item) => <article key={item.id} id={`caso-${item.id}`} className={item.status === "open" ? "is-open" : undefined}><header><div><span>{item.severity} · {item.automated ? "Automático" : "Manual"}</span><h3>{item.telegramUsername ? `@${item.telegramUsername}` : `Telegram ${item.telegramUserId}`}</h3></div><b>{item.status}</b></header><p>{item.reason}</p>{item.evidenceSnippet && <blockquote>{item.evidenceSnippet}</blockquote>}<small>{date(item.createdAt)} · Acción: {item.action}</small>{canModerate && item.status === "open" && <form action={`/api/admin/telegram/moderacion/${encodeURIComponent(item.id)}`} method="post"><ActionButton className="button button-outline" name="intent" value="resolve" type="submit">Cerrar caso</ActionButton><ActionButton className="button button-outline" name="intent" value="dismiss" type="submit">Descartar</ActionButton><ActionButton className="button button-danger" name="intent" value="ban" type="submit">Vetar en Telegram</ActionButton></form>}{canModerate && item.action === "ban" && <form action={`/api/admin/telegram/moderacion/${encodeURIComponent(item.id)}`} method="post"><ActionButton className="button button-outline" name="intent" value="unban" type="submit">Retirar veto</ActionButton></form>}</article>)}</div> : <p className="telegram-empty">{caseSearch || caseStatus || caseAction || caseSeverity ? "Ningún caso coincide con los filtros." : "No existen medidas de moderación registradas."}</p>}
     </section>
 
     <details className="telegram-admin-section telegram-audit-section"><summary>Ver actividad técnica y auditoría</summary>{audits.length ? <div className="telegram-audit-list">{audits.map((event) => <article key={event.id}><span className={event.outcome === "success" ? "is-ready" : "is-pending"}>{event.outcome === "success" ? "Correcto" : "Error"}</span><div><strong>{event.summary}</strong><small>{event.action} · {date(event.createdAt)}</small></div></article>)}</div> : <p className="telegram-empty">Aún no hay actividad registrada.</p>}</details>

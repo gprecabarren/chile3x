@@ -16,6 +16,8 @@ La migración [0075_mobile_push_preferences.sql](../drizzle/0075_mobile_push_pre
 
 La migración [0076_mobile_push_event_details.sql](../drizzle/0076_mobile_push_event_details.sql) incorpora la revisión al identificador de cada fila de cola. `context` guarda códigos de acción y referencias para resolver el aviso y su destino al enviar. `group_key` y `quantity` agrupan eventos repetidos pendientes del mismo tipo y destino. Conserva las suscripciones y filas anteriores. Los triggers se basan en el estado real para distinguir borradores de envíos, pausas de reanudaciones y cargas de fotos, videos y documentos nuevos o reemplazados. La copia larga de auditoría, los mensajes, el archivo y sus claves R2 quedan en sus tablas originales.
 
+La migración [0077_mobile_push_destinations.sql](../drizzle/0077_mobile_push_destinations.sql) amplía `context` con el ID interno de auditoría, reporte, comentario, ficha, aviso de foro u otro registro correspondiente. La estructura de tablas y las suscripciones permanecen compatibles. El enlace se resuelve desde el registro vigente aplicando los permisos de la sesión al abrirlo.
+
 ### account_apple_identities
 
 Exportación: `accountAppleIdentities` en [schema.ts](../db/schema.ts).

@@ -38,7 +38,8 @@ function withSecurityHeaders(response: Response, pathname = "", privateDocument 
   // Keep this compatible with Google Identity popups while isolating the
   // top-level page from unrelated cross-origin windows.
   headers.set("cross-origin-opener-policy", "same-origin-allow-popups");
-  headers.set("referrer-policy", pathname === "/api/auth/verificar-correo" ? "no-referrer" : "strict-origin-when-cross-origin");
+  const privateCallback = pathname === "/api/auth/verificar-correo" || pathname === "/api/auth/github/callback";
+  headers.set("referrer-policy", privateCallback ? "no-referrer" : "strict-origin-when-cross-origin");
   if(isSamplePath(pathname)) {
     headers.set("cache-control","private, no-store, max-age=0");
     headers.set("x-robots-tag","noindex, nofollow, noarchive, nosnippet, noimageindex");

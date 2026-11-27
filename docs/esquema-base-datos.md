@@ -14,6 +14,8 @@ La migración [0074_mobile_push_test_status.sql](../drizzle/0074_mobile_push_tes
 
 La migración [0075_mobile_push_preferences.sql](../drizzle/0075_mobile_push_preferences.sql) amplía los tipos en la cola y conserva sus filas y las suscripciones. `enabled_kinds` almacena la selección por dispositivo como lista JSON. `NULL` conserva el comportamiento anterior y una lista vacía desmarca todos los avisos automáticos. La vista de escritura `mobile_push_events` encola desde los triggers de la aplicación sin guardar otra copia del evento. `profile_city_alerts.mobile_notified_at` registra la inclusión en la cola móvil de un aviso territorial, separada del envío por correo.
 
+La migración [0076_mobile_push_event_details.sql](../drizzle/0076_mobile_push_event_details.sql) incorpora la revisión al identificador de cada fila de cola. `context` guarda códigos de acción y referencias para resolver el aviso y su destino al enviar. `group_key` y `quantity` agrupan eventos repetidos pendientes del mismo tipo y destino. Conserva las suscripciones y filas anteriores. Los triggers se basan en el estado real para distinguir borradores de envíos, pausas de reanudaciones y cargas de fotos, videos y documentos nuevos o reemplazados. La copia larga de auditoría, los mensajes, el archivo y sus claves R2 quedan en sus tablas originales.
+
 ### account_apple_identities
 
 Exportación: `accountAppleIdentities` en [schema.ts](../db/schema.ts).

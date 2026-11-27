@@ -1,23 +1,36 @@
 import { mobilePushKeys } from "../lib/mobile-push-keys";
 import { mobilePushPayload, MOBILE_PUSH_MESSAGES, readMobilePushSubscription } from "../lib/mobile-push-policy";
 import { canDeliverMobilePush } from "../lib/mobile-push-options";
-import { isAdminAccessLevel } from "../lib/admin-permissions";
+import type { MobilePushContext, MobilePushDetail } from "../lib/mobile-push-copy";
+import { adminHasCapability, isAdminAccessLevel } from "../lib/admin-permissions";
 
 type PushEnv = Pick<Env, "DB" | "X_SETTINGS_ENCRYPTION_KEY">;
-type PushJob = { device_id: string; kind: string; revision: string; attempts: number };
+type PushJob = { device_id: string; kind: string; revision: string };
 export type PushDevice = { id: string; endpoint: string; public_key: string; auth_secret: string };
-type DeliveryDevice = PushDevice & { role: string; access_level: string | null; audit_enabled: number; enabled_kinds: string | null };
+type DeliveryDevice = PushDevice & PushJob & {
+  role: string;
+  access_level: string | null;
+  audit_enabled: number;
+  enabled_kinds: string | null;
+  context: string | null;
+  quantity: number;
+  profile_handle: string | null;
+  profile_slug: string | null;
+  account_handle: string | null;
+};
 const DELIVERY_TTL = 1800;
 const DEVICE_MAX_AGE = 180 * 86400;
 
-export async function sendMobilePush(db: D1Database, keys: NonNullable<Awaited<ReturnType<typeof mobilePushKeys>>>, device: PushDevice, kind: string) {
+export async function sendMobilePush(db: D1Database, keys: NonNullable<Awaited<ReturnType<typeof mobilePushKeys>>>,
+  device: PushDevice, kind: string, detail?: MobilePushDetail, revision?: string) {
   const subscription = { endpoint: device.endpoint, keys: { p256dh: device.public_key, auth: device.auth_secret } };
   if (!readMobilePushSubscription(subscription)) return "expired";
   let status: number;
   try {
     const { default: webPush } = await import("web-push");
-    const details = webPush.generateRequestDetails(subscription, JSON.stringify(mobilePushPayload(kind, keys.subject)), {
-      vapidDetails: keys, contentEncoding: "aes128gcm", TTL: DELIVERY_TTL, topic: kind, urgency: kind === "test" ? "high" : "normal",
+    const payload = mobilePushPayload(kind, keys.subject, detail, revision);
+    const details = webPush.generateRequestDetails(subscription, JSON.stringify(payload), {
+      vapidDetails: keys, contentEncoding: "aes128gcm", TTL: DELIVERY_TTL, topic: payload.tag, urgency: kind === "test" ? "high" : "normal",
     });
     const headers = new Headers(Object.entries(details.headers).map(([key, value]): [string, string] => [key, String(value)]));
     headers.delete("content-length");
@@ -42,27 +55,69 @@ export async function sendMobilePush(db: D1Database, keys: NonNullable<Awaited<R
 export async function deliverMobilePush(env: PushEnv) {
   const keys = await mobilePushKeys(env.X_SETTINGS_ENCRYPTION_KEY);
   if (!keys) return;
+  // Refer to the new schema in the atomic claim so a worker deployed while
+  // the migration is still running cannot lease jobs it is unable to read.
   const jobs = await env.DB.prepare(`UPDATE mobile_push_pending SET available_at=unixepoch()+240, attempts=attempts+1
-    WHERE rowid IN (SELECT rowid FROM mobile_push_pending WHERE available_at<=unixepoch() ORDER BY available_at LIMIT 8)
-    RETURNING device_id,kind,revision,attempts`).all<PushJob>();
-  if (!jobs.results.length) return;
-  await Promise.all(jobs.results.map(async ({ device_id, kind, revision, attempts }) => {
-    const discard = () => env.DB.prepare("DELETE FROM mobile_push_pending WHERE device_id=? AND kind=? AND revision=?")
-      .bind(device_id, kind, revision).run();
-    // A queued delivery never grants access. Revalidate opt-in and role after
-    // the claim, and avoid exposing message content or audit metadata in push.
-    const device = await env.DB.prepare(`SELECT d.id,d.endpoint,d.public_key,d.auth_secret,d.audit_enabled,d.enabled_kinds,u.role,a.access_level
-      FROM mobile_push_devices d JOIN users u ON u.id=d.user_id
-      JOIN mobile_push_pending p ON p.device_id=d.id
+    WHERE rowid IN (SELECT rowid FROM mobile_push_pending WHERE available_at<=unixepoch() ORDER BY available_at,rowid LIMIT 12)
+    RETURNING device_id,kind,revision,quantity`).all<PushJob>();
+  for (let start = 0; start < jobs.results.length; start += 4) {
+    const batch = jobs.results.slice(start, start + 4);
+    // Recheck the current permissions and target as close to delivery as
+    // possible. A queued alert never confers access to a transferred listing.
+    const devices = await env.DB.prepare(`SELECT d.id,d.endpoint,d.public_key,d.auth_secret,d.audit_enabled,d.enabled_kinds,u.role,a.access_level,
+        p.device_id,p.kind,p.revision,p.context,p.quantity,target.handle AS profile_handle,target.slug AS profile_slug,account.username AS account_handle
+      FROM json_each(?) claim
+      JOIN mobile_push_pending p ON p.device_id=claim.value->>0 AND p.kind=claim.value->>1 AND p.revision=claim.value->>2
+      JOIN mobile_push_devices d ON d.id=p.device_id
+      JOIN users u ON u.id=d.user_id
       LEFT JOIN admin_github_access a ON a.user_id=u.id AND a.is_active=1
-      WHERE d.id=? AND p.kind=? AND p.revision=? AND u.is_active=1
-        AND d.updated_at>=unixepoch()-? AND p.requested_at>=unixepoch()-?`)
-      .bind(device_id, kind, revision, DEVICE_MAX_AGE, DELIVERY_TTL).first<DeliveryDevice>();
-    const accessLevel = isAdminAccessLevel(device?.access_level) ? device.access_level : null;
-    if (!device || !MOBILE_PUSH_MESSAGES[kind] || attempts > 3
-      || !canDeliverMobilePush(kind, { role: device.role, accessLevel }, device)) { await discard(); return; }
-    if (await sendMobilePush(env.DB, keys, device, kind) !== "retry") await discard();
-  }));
+      LEFT JOIN users account ON account.id=p.context->>'account'
+      LEFT JOIN profiles target ON target.id=p.context->>'profile'
+      LEFT JOIN message_conversations chat ON chat.id=p.context->>'conversation'
+      WHERE u.is_active=1 AND d.updated_at>=unixepoch()-? AND p.requested_at>=unixepoch()-? AND p.attempts<=3
+        AND (p.context->>'account' IS NULL OR account.id IS NOT NULL)
+        AND (p.context->>'profile' IS NULL OR (target.id IS NOT NULL AND target.is_demo=0 AND (
+          (p.kind='city_arrival' AND target.city=p.context->>'city' AND target.status='approved'
+            AND target.owner_hidden_at IS NULL AND target.trashed_at IS NULL
+            AND EXISTS (SELECT 1 FROM users owner WHERE owner.id=target.owner_id AND owner.is_active=1)
+            AND (target.agency_custodian_id IS NULL OR EXISTS (
+              SELECT 1 FROM profiles agency JOIN users operator ON operator.id=agency.owner_id
+              WHERE agency.id=target.agency_custodian_id AND agency.type='agency' AND agency.status='approved'
+                AND agency.owner_hidden_at IS NULL AND agency.trashed_at IS NULL AND operator.is_active=1
+            )))
+          OR (p.kind<>'city_arrival' AND (u.role='admin' OR target.owner_id=u.id)
+            AND (target.trashed_at IS NULL OR p.context->>'state'='trashed'))
+        )))
+        AND (p.context->>'conversation' IS NULL OR ((chat.owner_user_id=u.id OR chat.visitor_user_id=u.id)
+          AND NOT EXISTS (SELECT 1 FROM message_conversation_preferences pref WHERE pref.conversation_id=chat.id
+            AND (pref.blocked_at IS NOT NULL OR (pref.user_id=u.id AND pref.is_muted=1)))))
+      `).bind(JSON.stringify(batch.map(job => [job.device_id, job.kind, job.revision])), DEVICE_MAX_AGE, DELIVERY_TTL)
+      .all<DeliveryDevice>();
+    const byRevision = new Map(devices.results.map(device => [device.revision, device]));
+    const done = await Promise.all(batch.map(async job => {
+      const device = byRevision.get(job.revision);
+      const accessLevel = isAdminAccessLevel(device?.access_level) ? device.access_level : null;
+      if (!device || !Object.hasOwn(MOBILE_PUSH_MESSAGES, job.kind)
+        || !canDeliverMobilePush(job.kind, { role: device.role, accessLevel }, device)) {
+        return [job.device_id, job.kind, job.revision];
+      }
+      const detail: MobilePushDetail | undefined = device.context ? {
+        context: JSON.parse(device.context) as MobilePushContext,
+        quantity: device.quantity,
+        profileHandle: device.profile_handle,
+        profileSlug: device.profile_slug,
+        accountHandle: device.account_handle,
+        canManageAccounts: adminHasCapability(accessLevel ? { accessLevel } : null, "accounts.manage"),
+      } : undefined;
+      const result = await sendMobilePush(env.DB, keys, device, job.kind, detail, job.revision);
+      return result === "retry" ? null : [job.device_id, job.kind, job.revision];
+    }));
+    const completed = done.filter(entry => entry !== null);
+    if (completed.length) {
+      await env.DB.prepare(`DELETE FROM mobile_push_pending WHERE (device_id,kind,revision) IN
+        (SELECT value->>0,value->>1,value->>2 FROM json_each(?))`).bind(JSON.stringify(completed)).run();
+    }
+  }
 }
 
 export async function purgeExpiredMobilePush(env: Pick<PushEnv, "DB">) {

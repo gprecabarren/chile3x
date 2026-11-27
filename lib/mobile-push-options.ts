@@ -7,18 +7,19 @@ const sections = {
   community: "Comunidad y contenido privado",
   agencies: "Agencias y permisos",
   account: "Mi cuenta y soporte",
-  registrations: "Altas y formularios",
-  moderation: "Colas de moderación",
+  registrations: "Cuentas y formularios",
+  publication: "Publicación de anuncios",
+  moderation: "Archivos, reseñas y reportes",
   team: "Soporte y comunidad",
   audit: "Historial administrativo",
 } as const;
 
 type Section = keyof typeof sections;
-type Notice = { body: string; url: string };
+export type MobilePushNotice = { body: string; url: string };
 type PushOption = {
   section: Section;
   label: string;
-  notice: Notice;
+  notice: MobilePushNotice;
   defaultEnabled?: boolean;
   audience: "account" | "admin";
   testerOnly?: boolean;
@@ -44,50 +45,63 @@ function forAdmin(section: Section, label: string, body: string, url: string, ca
 const options: Record<string, PushOption> = {
   message: forAccount("messages", "Mensajes internos nuevos", "Tienes un mensaje nuevo.", "/mi-cuenta/mensajes", true),
   approved: forAccount("listings", "Aprobaciones de anuncios", "Se aprobó uno de tus anuncios.", ownListings, true),
-  listing_rejected: forAccount("listings", "Rechazos de anuncios", "Se actualizó la revisión de uno de tus anuncios.", ownListings),
-  listing_status: forAccount("listings", "Pausas y vencimientos", "Cambió la disponibilidad de uno de tus anuncios.", ownListings),
-  verification: forAccount("listings", "Verificaciones de identidad y revisión médica", "Se actualizó una verificación de tu anuncio.", ownListings),
+  listing_rejected: forAccount("listings", "Anuncios que requieren cambios", "Uno de tus anuncios requiere cambios antes de publicarse.", ownListings, true),
+  listing_submitted: forAccount("listings", "Confirmación de envío a revisión", "Tu anuncio quedó en revisión.", ownListings),
+  listing_status: forAccount("listings", "Pausas, reanudaciones y otros estados", "Cambió el estado de uno de tus anuncios.", ownListings, true),
+  documents_received: forAccount("listings", "Confirmación de recepción de documentos privados", "Se recibió tu documento privado para revisión.", ownListings),
+  verification: forAccount("listings", "Resultados de identidad y revisión médica", "Se actualizó el estado de una verificación de tu anuncio.", ownListings),
+  media_submitted: forAccount("listings", "Confirmación de envío de fotos y videos", "Se recibió un archivo de tu anuncio para revisión.", ownListings),
   media_approved: forAccount("listings", "Aprobaciones de fotos y videos", "Se aprobó material de uno de tus anuncios.", ownListings),
-  media_rejected: forAccount("listings", "Rechazos de fotos y videos", "Se actualizó la revisión de material de tu anuncio.", ownListings),
+  media_rejected: forAccount("listings", "Rechazos de fotos y videos", "Rechazaron un archivo de tu anuncio.", ownListings),
   review_received: forAccount("community", "Comentarios recibidos en mis anuncios", "Recibiste un comentario en uno de tus anuncios.", "/mi-cuenta/comentarios"),
   review_decision: forAccount("community", "Moderación de los comentarios que publiqué", "Cambió el estado de uno de tus comentarios.", "/mi-cuenta/comentarios"),
   exclusive_media: forAccount("community", "Revisión de mi galería privada", "Se revisó material de tu galería privada.", "/mi-cuenta/contenido"),
-  exclusive_access: forAccount("community", "Acceso concedido a galerías privadas", "Tienes un nuevo acceso a contenido privado.", "/mi-cuenta/contenido"),
+  exclusive_access: forAccount("community", "Acceso concedido a galerías privadas", "Te concedieron acceso a una galería privada.", "/mi-cuenta/contenido"),
+  exclusive_access_removed: forAccount("community", "Retiro de acceso a galerías privadas", "Se retiró un acceso a una galería privada.", "/mi-cuenta/contenido"),
   city_arrival: forAccount("community", "Avisos de ciudad que solicité", "Un anuncio llegó a una ciudad para la que pediste un aviso.", "/directorio"),
-  agency_invite: forAccount("agencies", "Invitaciones de agencias", "Recibiste una invitación de agencia.", ownAgency),
-  agency_claim: forAccount("agencies", "Propuestas de traspaso de anuncios", "Recibiste una propuesta de vinculación.", ownAgency),
+  agency_invite: forAccount("agencies", "Invitaciones de agencias", "Una agencia invitó a vincular tu anuncio.", ownAgency),
+  agency_claim: forAccount("agencies", "Propuestas de traspaso de anuncios", "Una agencia propuso transferir un anuncio a tu cuenta.", ownAgency),
   agency_change: forAccount("agencies", "Respuestas y cambios en vinculaciones", "Hay novedades en tus vinculaciones con agencias.", ownAgency),
   report_decision: forAccount("account", "Estado de mis reportes", "Cambió el estado de uno de tus reportes.", "/mi-cuenta/reportes"),
   account_security: forAccount("account", "Cambios de contraseña y métodos de acceso", "Cambió un método de acceso de tu cuenta.", "/mi-cuenta/datos-personales"),
+  email_verified: forAccount("account", "Confirmación de correo verificado", "Confirmamos el correo de tu cuenta.", "/mi-cuenta/datos-personales"),
   testing_update: forAccount("account", "Respuestas y estados de mis reportes de prueba", "Hay novedades en uno de tus reportes de prueba.", "/mi-cuenta/pruebas", false, true),
-  registration: forAdmin("registrations", "Nuevos registros de cuentas", "Hay un nuevo registro.", `${adminNotifications}&notify_kind=account_registered#notificaciones`, ["audit.view"], true),
-  intake_created: forAdmin("registrations", "Fichas recibidas por formulario", "Llegó una ficha para revisar.", "/admin/muestras/fichas-formulario", ["accounts.manage", "profiles.moderate"]),
-  listing_created: forAdmin("moderation", "Envíos de anuncios nuevos", "Hay un anuncio nuevo para revisar.", `${adminNotifications}&notify_kind=profile_created#notificaciones`, ["profiles.moderate"], true),
-  listing_updated: forAdmin("moderation", "Cambios de anuncios enviados a revisión", "Hay cambios de un anuncio para revisar.", `${adminNotifications}&notify_kind=profile_updated#notificaciones`, ["profiles.moderate"], true),
-  media_pending: forAdmin("moderation", "Fotos, videos y contenido exclusivo pendientes", "Hay material pendiente de revisión.", `${adminNotifications}&notify_kind=media_uploaded#notificaciones`, ["media.moderate"], true),
+  registration: forAdmin("registrations", "Nuevas cuentas y registros", "Se creó una cuenta de Chile3X.", `${adminNotifications}&notify_kind=account_registered#notificaciones`, ["audit.view"], true),
+  account_changes: forAdmin("registrations", "Desactivaciones, bloqueos y reactivaciones", "Cambió el estado de una cuenta.", "/admin/cuentas", ["accounts.manage"], true),
+  intake_created: forAdmin("registrations", "Fichas recibidas por formulario", "Se envió una ficha de perfil por el formulario.", "/admin/muestras/fichas-formulario", ["accounts.manage", "profiles.moderate"]),
+  listing_created: forAdmin("publication", "Anuncios nuevos enviados a revisión", "Se envió un anuncio nuevo a revisión.", "/admin/anuncios-publicaciones?estado=pending", ["profiles.moderate"], true),
+  listing_updated: forAdmin("publication", "Anuncios existentes enviados a revisión", "Se envió a revisión un anuncio existente.", "/admin/anuncios-publicaciones?estado=pending", ["profiles.moderate"], true),
+  listing_paused: forAdmin("publication", "Pausas y anuncios ocultos", "Se pausó un anuncio.", "/admin/anuncios-publicaciones", ["profiles.moderate"], true),
+  listing_resumed: forAdmin("publication", "Reanudaciones y solicitudes de reactivación", "Se actualizó la reactivación de un anuncio.", "/admin/anuncios-publicaciones", ["profiles.moderate"], true),
+  listing_status_admin: forAdmin("publication", "Aprobaciones, rechazos y otros estados", "Cambió el estado de un anuncio.", "/admin/anuncios-publicaciones", ["profiles.moderate"], true),
+  media_pending: forAdmin("moderation", "Fotos y videos nuevos pendientes de revisión", "Se recibió un archivo para revisión.", "/admin/medios?estado=pending", ["media.moderate"], true),
+  exclusive_pending: forAdmin("moderation", "Contenido exclusivo pendiente de revisión", "Se recibió material exclusivo para revisión.", "/admin/medios?tipo=exclusive&estado=pending", ["media.moderate"], true),
+  identity_pending: forAdmin("moderation", "Documentos de identidad pendientes", "Se recibió un documento de identidad para revisión.", "/admin/anuncios-publicaciones", ["profiles.moderate", "private.view"], true),
+  medical_pending: forAdmin("moderation", "Exámenes médicos pendientes", "Se recibió un examen médico para revisión.", "/admin/anuncios-publicaciones", ["profiles.moderate", "private.view"], true),
+  verification_admin: forAdmin("moderation", "Resultados de identidad y revisión médica", "Cambió el estado de una verificación.", "/admin/anuncios-publicaciones", ["profiles.moderate", "private.view"]),
   review_pending: forAdmin("moderation", "Nuevas reseñas en anuncios", "Se registró una nueva reseña.", "/admin/resenas", ["reviews.moderate"]),
   report_pending: forAdmin("moderation", "Nuevos reportes sobre anuncios", "Llegó un reporte sobre un anuncio.", "/admin/reportes", ["reports.manage"]),
-  agency_claim_pending: forAdmin("moderation", "Vinculaciones de agencia por comprobar", "Hay una vinculación de agencia para comprobar.", "/admin/agencias", ["accounts.manage", "profiles.moderate"]),
-  bug_pending: forAdmin("team", "Nuevos reportes de testing", "Llegó un reporte de prueba.", "/admin/testing", ["bugs.manage"]),
+  agency_claim_pending: forAdmin("moderation", "Traspasos de agencia aceptados para comprobar", "El destinatario aceptó el traspaso de un anuncio. Falta la revisión de Administración.", "/admin/agencias", ["accounts.manage", "profiles.moderate"]),
+  bug_pending: forAdmin("team", "Nuevos reportes de testing", "Un tester envió un nuevo reporte de prueba.", "/admin/testing", ["bugs.manage"]),
   bug_reply: forAdmin("team", "Respuestas de testers a reportes", "Un tester respondió a un reporte de prueba.", "/admin/testing", ["bugs.manage"]),
   forum_reply: forAdmin("team", "Respuestas en temas del foro que sigo", "Hay una respuesta en un tema del foro que sigues.", "/foro/notificaciones", ["forum.manage"]),
-  forum_report: forAdmin("team", "Reportes y archivos pendientes del foro privado", "Hay actividad del foro pendiente de moderación.", "/foro/moderacion", ["forum.manage"]),
+  forum_report: forAdmin("team", "Reportes y archivos pendientes del foro privado", "Se reportó un mensaje del foro privado para moderación.", "/foro/moderacion", ["forum.manage"]),
   telegram_case: forAdmin("team", "Casos nuevos de moderación de Telegram", "Hay un caso pendiente en la comunidad.", "/admin/telegram#moderacion", ["telegram.moderate"]),
   ...Object.fromEntries(Object.entries(ADMIN_AUDIT_CATEGORIES).map(([category, label]) => [
     `audit_${category}`,
-    forAdmin("audit", label, "Hay movimientos en el historial administrativo.", `${activity}?area=${category}#eventos-administrativos`, ["audit.view"]),
+    forAdmin("audit", label, `Se registró un evento en «${label}».`, `${activity}?area=${category}#eventos-administrativos`, ["audit.view"]),
   ])),
 };
 
 // These two names are still present in the queues of devices that haven't
 // saved individual choices since the update.
-const legacyNotices: Record<string, Notice> = {
+const legacyNotices: Record<string, MobilePushNotice> = {
   moderation: { body: "Hay novedades para revisar.", url: `${adminNotifications}#notificaciones` },
-  audit: { body: "Hay movimientos en el historial administrativo.", url: `${activity}#eventos-administrativos` },
+  audit: { body: "Abre el historial para consultar la acción registrada.", url: `${activity}#eventos-administrativos` },
   test: { body: "Tu dispositivo recibe las notificaciones de Chile3X.", url: "/" },
 };
 
-export const MOBILE_PUSH_MESSAGES: Readonly<Record<string, Notice>> = {
+export const MOBILE_PUSH_MESSAGES: Readonly<Record<string, MobilePushNotice>> = {
   ...Object.fromEntries(Object.entries(options).map(([kind, option]) => [kind, option.notice])),
   ...legacyNotices,
 };

@@ -9,7 +9,7 @@ import { runInNewContext } from "node:vm";
 
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (/^\.\.?\/(?:lib\/)?(?:mobile-push-[\w-]+|admin-permissions|admin-audit-categories|brand-icon-paths)$/.test(specifier)) specifier += ".ts";
+    if (/^\.\.?\/(?:lib\/)?(?:mobile-push-[\w-]+|admin-permissions|admin-audit-(?:actions|categories)|brand-icon-paths)$/.test(specifier)) specifier += ".ts";
     return nextResolve(specifier, context);
   },
 });
@@ -20,8 +20,8 @@ const { canDeliverMobilePush, effectiveMobilePushPreferences, mobilePushSections
 hooks.deregister();
 
 const secret = "A".repeat(43);
-function subscription() {
-  const recipient = createECDH("prime256v1");
+const eventDetailsMigration = "0076_mobile_push_event_details.sql";
+function subscription(recipient = createECDH("prime256v1")) {
   recipient.generateKeys();
   return {
     endpoint: "https://fcm.googleapis.com/fcm/send/example",
@@ -29,9 +29,10 @@ function subscription() {
   };
 }
 
-function fixture() {
+function fixture({ beforeEventDetails = false } = {}) {
   const db = new DatabaseSync(":memory:");
   for (const name of readdirSync("drizzle").filter(name => name.endsWith(".sql")).sort()) {
+    if (beforeEventDetails && name === eventDetailsMigration) break;
     db.exec(readFileSync(`drizzle/${name}`, "utf8"));
   }
   db.exec("PRAGMA foreign_keys=ON");
@@ -57,19 +58,34 @@ function fixture() {
   return db;
 }
 
+function d1Binding(db) {
+  return {
+    prepare(query) {
+      const statement = db.prepare(query);
+      const bind = (...args) => ({
+        all: async () => ({ results: statement.all(...args) }),
+        first: async () => statement.get(...args),
+        run: async () => statement.run(...args),
+      });
+      return { ...bind(), bind };
+    },
+  };
+}
+
 test("events queue only for the intended subscribers and cover opted-in audit", () => {
   const db = fixture();
   try {
     db.exec(`
       INSERT INTO message_messages(id,conversation_id,sender_user_id,sender_role,body) VALUES ('push-message','push-chat','test_sender','visitor','Mensaje privado');
-      INSERT INTO admin_notifications(id,kind,summary) VALUES ('push-registration','account_registered','Alta'),('push-moderation','media_uploaded','Revisión');
+      INSERT INTO users(id,email,username,creation_source) VALUES ('push-registration','signup@example.invalid','push-signup','self');
+      INSERT INTO profile_media(id,profile_id,media_type,r2_key) VALUES ('push-moderation','push-profile','image','image-key');
       UPDATE profiles SET status='approved' WHERE id='push-profile';
       INSERT INTO admin_audit_logs(id,actor_email,category,action,entity_type,summary) VALUES ('ignored-audit','admin@example.invalid','access','audit','profile','Movimiento');
       UPDATE mobile_push_devices SET audit_enabled=1 WHERE id IN ('test_moderator','test_editor');
       INSERT INTO admin_audit_logs(id,actor_email,category,action,entity_type,summary) VALUES ('push-audit','admin@example.invalid','access','audit','profile','Movimiento');
     `);
     const pending = () => db.prepare("SELECT device_id || ':' || kind AS notice FROM mobile_push_pending ORDER BY notice").all().map(row => row.notice);
-    assert.deepEqual(pending(), ["test_moderator:audit", "test_moderator:moderation", "test_moderator:registration", "test_owner:approved", "test_owner:message"]);
+    assert.deepEqual(pending(), ["test_moderator:audit_access", "test_moderator:listing_status_admin", "test_moderator:media_pending", "test_moderator:registration", "test_owner:approved", "test_owner:message"]);
     db.exec(`
       DELETE FROM mobile_push_pending;
       INSERT INTO message_conversation_preferences(id,conversation_id,user_id,is_muted) VALUES ('push-muted','push-chat','test_owner',1);
@@ -103,18 +119,7 @@ test("delivery encrypts Web Push, rechecks roles and removes expired provider en
       deliveries.push({ url, ...options });
       return new Response(null, { status: url.endsWith("test_owner") ? 410 : 201 });
     });
-    const binding = {
-      prepare(query) {
-        const statement = db.prepare(query);
-        const bind = (...args) => ({
-          all: async () => ({ results: statement.all(...args) }),
-          first: async () => statement.get(...args),
-          run: async () => statement.run(...args),
-        });
-        return { ...bind(), bind };
-      },
-    };
-    await deliverMobilePush({ DB: binding, X_SETTINGS_ENCRYPTION_KEY: secret });
+    await deliverMobilePush({ DB: d1Binding(db), X_SETTINGS_ENCRYPTION_KEY: secret });
     assert.equal(deliveries.length, 3);
     assert.equal(db.prepare("SELECT COUNT(*) total FROM mobile_push_pending").get().total, 0);
     assert.equal(db.prepare("SELECT COUNT(*) total FROM mobile_push_devices WHERE id='test_owner'").get().total, 0);
@@ -128,12 +133,211 @@ test("delivery encrypts Web Push, rechecks roles and removes expired provider en
   } finally { db.close(); }
 });
 
+test("event details migration keeps subscriptions, saved choices and previously enqueued jobs", () => {
+  const db = fixture({ beforeEventDetails: true });
+  try {
+    db.exec(`
+      UPDATE mobile_push_devices SET enabled_kinds='["media_pending"]' WHERE id='test_moderator';
+      UPDATE mobile_push_devices SET enabled_kinds='[]' WHERE id='test_sender';
+      INSERT INTO mobile_push_pending(device_id,kind) VALUES ('test_moderator','media_pending');
+    `);
+    const oldJob = db.prepare("SELECT revision FROM mobile_push_pending").get().revision;
+    db.exec(readFileSync(`drizzle/${eventDetailsMigration}`, "utf8"));
+    assert.equal(db.prepare("SELECT count(*) AS total FROM mobile_push_devices").get().total, 4);
+    const choices = db.prepare("SELECT enabled_kinds FROM mobile_push_devices WHERE id=?");
+    assert.deepEqual(JSON.parse(choices.get("test_moderator").enabled_kinds), ["media_pending", "exclusive_pending"]);
+    assert.equal(choices.get("test_sender").enabled_kinds, "[]");
+    assert.equal(choices.get("test_owner").enabled_kinds, null);
+    assert.equal(db.prepare("SELECT revision FROM mobile_push_pending").get().revision, oldJob);
+    assert.deepEqual(db.prepare("PRAGMA foreign_key_check").all(), []);
+  } finally { db.close(); }
+});
+
+test("listing pushes track submitted, hidden, paused, resumed, rejected, expired and trash states", () => {
+  const db = fixture();
+  try {
+    db.exec(`
+      UPDATE mobile_push_devices SET enabled_kinds='["approved","listing_rejected","listing_submitted","listing_status"]' WHERE id='test_owner';
+      INSERT INTO profiles(id,owner_id,slug,type,display_name,region,city,status,handle) VALUES
+        ('draft-push','test_owner','draft-push','rental','Borrador local','Biobío','Concepción','draft','draft-push');
+    `);
+    assert.equal(db.prepare("SELECT count(*) AS total FROM mobile_push_pending").get().total, 0);
+    db.exec(`
+      UPDATE profiles SET status='pending' WHERE id='draft-push';
+      UPDATE profiles SET status='approved' WHERE id='draft-push';
+      UPDATE profiles SET owner_hidden_at=CURRENT_TIMESTAMP WHERE id='draft-push';
+      UPDATE profiles SET owner_hidden_at=NULL WHERE id='draft-push';
+      UPDATE profiles SET status='paused' WHERE id='draft-push';
+      UPDATE profiles SET status='pending' WHERE id='draft-push';
+      UPDATE profiles SET status='rejected' WHERE id='draft-push';
+      UPDATE profiles SET status='pending' WHERE id='draft-push';
+      UPDATE profiles SET status='approved' WHERE id='draft-push';
+      UPDATE profiles SET status='expired' WHERE id='draft-push';
+      UPDATE profiles SET trashed_at=CURRENT_TIMESTAMP WHERE id='draft-push';
+      UPDATE profiles SET trashed_at=NULL,status='draft' WHERE id='draft-push';
+    `);
+    const states = id => db.prepare("SELECT kind,context->>'state' AS state FROM mobile_push_pending WHERE device_id=? ORDER BY rowid")
+      .all(id).map(row => row.kind + ":" + row.state);
+    assert.deepEqual(states("test_owner"), ["listing_submitted:pending", "approved:approved", "listing_status:hidden",
+      "listing_status:shown", "listing_status:paused", "listing_status:pending", "listing_rejected:rejected",
+      "listing_submitted:pending", "approved:approved", "listing_status:expired", "listing_status:trashed", "listing_status:restored"]);
+    assert.deepEqual(states("test_moderator"), ["listing_updated:pending", "listing_status_admin:approved", "listing_paused:hidden",
+      "listing_resumed:shown", "listing_paused:paused", "listing_resumed:pending", "listing_status_admin:rejected",
+      "listing_updated:pending", "listing_status_admin:approved", "listing_status_admin:expired", "listing_status_admin:trashed", "listing_status_admin:restored"]);
+    assert.equal(states("test_sender").length,0);
+    assert.equal(states("test_editor").length,0);
+  } finally { db.close(); }
+});
+
+test("real Apple and Chromium payload formats identify audit actions, accounts and files without private data", async t => {
+  const db = fixture();
+  try {
+    const recipients = new Map();
+    const require = createRequire(import.meta.url);
+    const ece = createRequire(require.resolve("web-push"))("http_ece");
+    const kinds = '["registration","account_changes","audit_accounts","media_pending","exclusive_pending","identity_pending","medical_pending"]';
+    db.exec("DELETE FROM mobile_push_devices WHERE id<>'test_moderator'; UPDATE admin_github_access SET access_level='administrator' WHERE id='test_moderator'");
+    for (const host of ["web.push.apple.com", "fcm.googleapis.com"]) {
+      const recipient = createECDH("prime256v1");
+      const { keys } = subscription(recipient);
+      recipients.set(host, { recipient, keys });
+      if (host === "web.push.apple.com") {
+        db.prepare("UPDATE mobile_push_devices SET endpoint=?,public_key=?,auth_secret=?,enabled_kinds=? WHERE id='test_moderator'")
+          .run("https://" + host + "/test", keys.p256dh, keys.auth, kinds);
+      } else {
+        db.prepare(`INSERT INTO mobile_push_devices (id,browser_key_hash,user_id,endpoint,public_key,auth_secret,enabled_kinds)
+          VALUES ('chrome','chrome','test_moderator',?,?,?,?)`).run("https://" + host + "/test", keys.p256dh, keys.auth, kinds);
+      }
+    }
+    db.exec(`
+      UPDATE profiles SET handle='qa-ficha' WHERE id='push-profile';
+      INSERT INTO users(id,email,username,creation_source) VALUES ('new-account','private-address@example.invalid','qa-cliente','self');
+      UPDATE users SET self_disabled_at=CURRENT_TIMESTAMP,is_active=0 WHERE id='new-account';
+      INSERT INTO admin_audit_logs(id,actor_email,actor_github_login,category,action,outcome,entity_type,summary) VALUES
+        ('secret-1','private-admin@example.invalid','qa-admin','accounts','account.password_update','success','account','clave privada'),
+        ('secret-2','private-admin@example.invalid','qa-admin','accounts','account.reset_link','failure','account','enlace privado');
+      INSERT INTO profile_media(id,profile_id,media_type,r2_key) VALUES
+        ('p-photo-1','push-profile','image','secret-image-1'),('p-photo-2','push-profile','image','secret-image-2'),
+        ('p-video','push-profile','video','secret-video');
+      INSERT INTO exclusive_content_collections(id,owner_id) VALUES ('private-gallery','test_owner');
+      INSERT INTO exclusive_content_media(id,collection_id,media_type,r2_key) VALUES ('extra-video','private-gallery','video','exclusive-file');
+      INSERT INTO profile_verification_files(id,profile_id,kind,r2_key,content_type) VALUES
+        ('identity-test','push-profile','identity','private-doc-id','application/pdf'),
+        ('health-test','push-profile','medical','private-exam','application/pdf');
+      UPDATE profile_verification_files SET r2_key='replacement-secret' WHERE id='health-test';
+    `);
+    const queued = db.prepare("SELECT context FROM mobile_push_pending").all().map(job => job.context).join(" ");
+    assert.doesNotMatch(queued, /example\.invalid|clave privada|enlace privado|private-exam|replacement-secret/);
+    const deliveries = [];
+    t.mock.method(globalThis, "fetch", async (url, options) => {
+      const host = new URL(url).hostname;
+      const { recipient, keys } = recipients.get(host);
+      const text = ece.decrypt(Buffer.from(options.body), {
+        version: "aes128gcm", privateKey: recipient, authSecret: keys.auth,
+      }).toString();
+      deliveries.push({ host, topic: options.headers.get("topic"), payload: JSON.parse(text) });
+      assert.doesNotMatch(text, /example\.invalid|clave privada|enlace privado|secret-|private-doc|replacement-secret/);
+      return new Response(null, { status: 201 });
+    });
+    const env = { DB: d1Binding(db), X_SETTINGS_ENCRYPTION_KEY: secret };
+    await deliverMobilePush(env);
+    await deliverMobilePush(env);
+    assert.equal(db.prepare("SELECT count(*) AS total FROM mobile_push_pending").get().total, 0);
+    for (const host of recipients.keys()) {
+      const received = deliveries.filter(delivery => delivery.host === host);
+      assert.equal(received.length, 9);
+      assert.equal(new Set(received.map(delivery => delivery.topic)).size, 9);
+      const bodies = received.map(({ payload }) => payload.body);
+      assert.ok(bodies.includes("@qa-cliente creó su cuenta en Chile3X."));
+      assert.ok(bodies.includes("@qa-cliente desactivó su cuenta."));
+      assert.ok(bodies.includes("@qa-admin cambió la contraseña de una cuenta."));
+      assert.ok(bodies.includes("@qa-admin · Falló la acción «Envió un enlace de recuperación»."));
+      assert.ok(bodies.includes("Se recibieron 2 fotos del anuncio @qa-ficha para revisión."));
+      assert.ok(bodies.includes("Se recibió un video del anuncio @qa-ficha para revisión."));
+      assert.ok(bodies.includes("Se recibió un video de contenido exclusivo para revisión."));
+      assert.ok(bodies.includes("Se recibió el documento de identidad para revisión."));
+      assert.ok(bodies.includes("Se reemplazó el examen médico y quedó en revisión."));
+      for (const { topic, payload } of received) {
+        assert.match(topic, /^[a-f0-9]{32}$/);
+        assert.equal(topic, payload.notification.tag);
+        assert.equal(payload.body, payload.notification.body);
+      }
+      const notice = kind => received.find(({ payload }) => payload.kind === kind).payload;
+      assert.equal(notice("registration").notification.navigate, "https://chile3x.cl/admin/cuentas/new-account");
+      assert.equal(notice("identity_pending").notification.navigate, "https://chile3x.cl/admin/anuncios-publicaciones/push-profile/editar#documentos-privados");
+      assert.equal(notice("identity_pending").url, "/admin/actividad");
+      assert.ok(notice("audit_accounts").notification.navigate.includes("&action=account."));
+    }
+  } finally { db.close(); }
+});
+
+test("queued account alerts respect ownership changes and a chat muted before delivery", async t => {
+  const db = fixture();
+  try {
+    db.exec(`
+      UPDATE mobile_push_devices SET enabled_kinds='["approved","message"]' WHERE id='test_owner';
+      UPDATE mobile_push_devices SET enabled_kinds='[]' WHERE id<>'test_owner';
+      UPDATE profiles SET status='approved' WHERE id='push-profile';
+      INSERT INTO message_messages(id,conversation_id,sender_user_id,sender_role,body) VALUES
+        ('late-muted','push-chat','test_sender','visitor','Texto privado');
+      INSERT INTO message_conversation_preferences(id,conversation_id,user_id,is_muted) VALUES ('late-mute','push-chat','test_owner',1);
+      UPDATE profiles SET owner_id='test_sender' WHERE id='push-profile';
+    `);
+    assert.equal(db.prepare("SELECT count(*) AS total FROM mobile_push_pending").get().total, 2);
+    const fetch = t.mock.method(globalThis, "fetch", async () => assert.fail("private data sent after permission change"));
+    await deliverMobilePush({ DB: d1Binding(db), X_SETTINGS_ENCRYPTION_KEY: secret });
+    assert.equal(fetch.mock.callCount(), 0);
+    assert.equal(db.prepare("SELECT count(*) AS total FROM mobile_push_pending").get().total, 0);
+  } finally { db.close(); }
+});
+
+test("account alerts distinguish decisions, secure access changes and the chat link", () => {
+  const db = fixture();
+  try {
+    db.exec(`
+      UPDATE mobile_push_devices SET enabled_kinds='["message","documents_received","verification","media_approved","media_rejected","account_security","agency_change","email_verified"]'
+        WHERE id='test_owner';
+      INSERT INTO message_messages(id,conversation_id,sender_user_id,sender_role,body) VALUES
+        ('specific-message','push-chat','test_sender','visitor','Contenido confidencial');
+      INSERT INTO profile_media(id,profile_id,media_type,r2_key,is_profile_photo) VALUES
+        ('pending-cover','push-profile','image','cover-key',1),('pending-video','push-profile','video','video-key',0);
+      UPDATE profile_media SET moderation_status='approved' WHERE id='pending-cover';
+      UPDATE profile_media SET moderation_status='rejected' WHERE id='pending-video';
+      INSERT INTO profile_verification_files(id,profile_id,kind,r2_key,content_type) VALUES
+        ('identity-test','push-profile','identity','identity-key','application/pdf');
+      UPDATE profiles SET verification_status='reviewed',health_review_status='reviewed' WHERE id='push-profile';
+      INSERT INTO account_auth_events(id,user_id,provider,action) VALUES ('secure-event','test_owner','apple','unlinked');
+      UPDATE users SET password_hash='private-hash',email_verified_at=CURRENT_TIMESTAMP WHERE id='test_owner';
+      INSERT INTO agency_email_jobs(id,recipient_id,kind) VALUES ('agency-revoked','test_owner','revoked');
+    `);
+    const rows = db.prepare("SELECT kind,context,quantity,revision FROM mobile_push_pending WHERE device_id='test_owner' ORDER BY rowid").all();
+    const notices = rows.map(row => mobilePushPayload(row.kind, "https://chile3x.cl",
+      row.context ? { context: JSON.parse(row.context), quantity: row.quantity, profileHandle: "qa-ficha" } : undefined, row.revision));
+    assert.deepEqual(notices.map(notice => notice.body).sort(), [
+      "Recibiste una consulta en el chat de tu anuncio.",
+      "Se aprobó la foto de perfil del anuncio @qa-ficha.",
+      "Se rechazó un video del anuncio @qa-ficha.",
+      "Se recibió el documento de identidad para revisión.",
+      "Se verificó la identidad de tu anuncio.",
+      "Terminó la revisión de tu examen médico.",
+      "Se desvinculó Apple de tu cuenta.",
+      "Confirmamos el correo de tu cuenta.",
+      "Se creó una contraseña para tu cuenta.",
+      "Se retiró una vinculación de agencia o su permiso de gestión.",
+    ].sort());
+    assert.equal(notices[0].notification.navigate, "https://chile3x.cl/mi-cuenta/mensajes?conversacion=push-chat");
+    assert.equal(notices[1].notification.navigate, "https://chile3x.cl/mi-cuenta/push-profile/editar#fotos-y-videos");
+    assert.doesNotMatch(JSON.stringify(notices), /Contenido confidencial|private-hash|identity-key|example\.invalid/);
+  } finally { db.close(); }
+});
+
 test("mobile options are independent per installation and unknown or unauthorized kinds are rejected", () => {
   const advertiser = { role: "advertiser" };
   const moderator = { role: "admin", accessLevel: "moderator" };
   const support = { role: "admin", accessLevel: "support" };
-  assert.deepEqual(effectiveMobilePushPreferences(advertiser), ["message", "approved"]);
-  assert.deepEqual(effectiveMobilePushPreferences(moderator), ["registration", "listing_created", "listing_updated", "media_pending"]);
+  assert.deepEqual(effectiveMobilePushPreferences(advertiser), ["message", "approved", "listing_rejected", "listing_status"]);
+  assert.deepEqual(effectiveMobilePushPreferences(moderator), ["registration", "listing_created", "listing_updated", "listing_paused", "listing_resumed",
+    "listing_status_admin", "media_pending", "exclusive_pending", "identity_pending", "medical_pending"]);
   assert.equal(effectiveMobilePushPreferences(moderator, { enabled_kinds: null, audit_enabled: 1 }).filter(kind => kind.startsWith("audit_")).length, 13);
   assert.deepEqual(mobilePushSections(support).flatMap(section => section.options.map(option => option.kind)), ["report_pending", "bug_pending", "bug_reply"]);
   assert.deepEqual(readMobilePushPreferences([], advertiser), []);
@@ -206,8 +410,10 @@ test("subscription providers and service worker destinations stay restricted", a
   assert.equal(readMobilePushSubscription({ ...device, endpoint: "https://fcm.googleapis.com.example.invalid/send" }), null);
   const handlers = new Map();
   const notices = [];
+  const opened = [];
   runInNewContext(readFileSync("public/mobile-push-worker.js", "utf8"), {
     URL,
+    clients: { matchAll: async () => [], openWindow: async url => opened.push(url) },
     self: {
       addEventListener: (type, callback) => handlers.set(type, callback),
       registration: { showNotification: async (_title, options) => notices.push(options) },
@@ -218,13 +424,24 @@ test("subscription providers and service worker destinations stay restricted", a
   for (const kind of Object.keys(MOBILE_PUSH_MESSAGES)) {
     const notice = mobilePushPayload(kind, "https://chile3x.cl");
     assert.equal(notice.web_push, 8030);
-    assert.equal(notice.notification.navigate, "https://chile3x.cl" + notice.url);
+    assert.equal(notice.notification.navigate, "https://chile3x.cl" + (notice.destination ?? notice.url));
     assert.match(notice.notification.icon, /chile3x-icon-black-192-\d+\.png$/);
     handlers.get("push")({ data: { json: () => notice }, waitUntil: () => {} });
   }
   handlers.get("push")({ data: { json: () => ({ body: "Prueba", url: "https://example.invalid" }) }, waitUntil: () => assert.fail("forbidden destination") });
   handlers.get("push")({ data: { json: () => ({ body: "Prueba", url: "//example.invalid/admin/actividad" }) }, waitUntil: () => assert.fail("forbidden origin") });
   assert.equal(notices.length, Object.keys(MOBILE_PUSH_MESSAGES).length);
+  const details = mobilePushPayload("medical_pending", "https://chile3x.cl", {
+    context: { profile: "prf_example", document: "medical", state: "receive" }, quantity: 1,
+  }, "b".repeat(32));
+  handlers.get("push")({ data: { json: () => details }, waitUntil: () => {} });
+  assert.equal(notices.at(-1).tag, "b".repeat(32));
+  let opening;
+  handlers.get("notificationclick")({
+    notification: { ...notices.at(-1), close() {} }, waitUntil: promise => { opening = promise; },
+  });
+  await opening;
+  assert.deepEqual(opened, ["https://chile3x.cl/admin/anuncios-publicaciones/prf_example/editar#documentos-privados"]);
 });
 
 test("Cloudflare runtime delivers an encrypted test to Apple and reports the provider response", async () => {

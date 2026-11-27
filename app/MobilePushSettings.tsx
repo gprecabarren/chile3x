@@ -179,7 +179,7 @@ export function MobilePushSettings() {
   return <div className="mobile-push-settings">
     <section className="profile-form-section">
       <h2>Avisos en este dispositivo</h2>
-      <p>Al tocar un aviso se abre su sección en Chile3X. En la pantalla bloqueada verás mensajes breves sin datos personales.</p>
+      <p>Al tocar un aviso se abre su sección en Chile3X. El aviso puede mostrar el tipo de acción y un nombre de usuario. Los mensajes, documentos y datos sensibles se consultan dentro del sitio al iniciar sesión.</p>
       {settings && supported && <p><strong>{permission === "denied" ? "Permiso bloqueado en el dispositivo" : settings.enabled ? "Avisos activados" : "Avisos sin activar"}</strong></p>}
       <div className="mobile-push-actions">
         {manager && settings && !settings.enabled && <ActionButton className="button button-primary" type="button" disabled={busy} onClick={() => void save("enable")}>Activar notificaciones</ActionButton>}

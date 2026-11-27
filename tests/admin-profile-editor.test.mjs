@@ -32,7 +32,7 @@ test('private document reads and mutations require ownership or the private-view
 });
 
 test('administrative stories are authorized, bound to the listing, bounded atomically and audited', async () => {
-  const [route, manager, audit] = await Promise.all([source('app/api/admin/profiles/[profileId]/historias/route.ts'), source('app/mi-cuenta/ProfileStoryManager.tsx'), source('lib/admin-audit.ts')]);
+  const [route, manager, auditActions] = await Promise.all([source('app/api/admin/profiles/[profileId]/historias/route.ts'), source('app/mi-cuenta/ProfileStoryManager.tsx'), source('lib/admin-audit-actions.ts')]);
   assert.match(route, /assertSameOrigin\(request\)/); assert.match(route, /getCurrentAdmin\(\)/);
   assert.match(route, /"profiles.moderate"/); assert.match(route, /"media.moderate"/);
   assert.match(route, /eq\(profileStatuses.profileId, profileId\)/);
@@ -43,6 +43,6 @@ test('administrative stories are authorized, bound to the listing, bounded atomi
   assert.match(route, /story.create/); assert.match(route, /story.delete/); assert.match(route, /recordAdminAudit\(admin/);
   assert.match(manager, /adminMode \? `\/api\/admin\/profiles\/\$\{profileId\}\/historias` : "\/api\/historias"/);
   assert.match(manager, /name="story_id" value=\{story.id\}/);
-  assert.match(audit, /"story.create"/); assert.match(audit, /"story.delete"/);
+  assert.match(auditActions, /"story.create"/); assert.match(auditActions, /"story.delete"/);
   assert.equal(multipartBodyLimit('/api/admin/profiles/prf_test/historias'), multipartBodyLimit('/api/historias'));
 });

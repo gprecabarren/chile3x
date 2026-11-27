@@ -3,22 +3,9 @@ import { getDb } from "@/db";
 import { adminAuditLogs, adminGithubIdentities } from "@/db/schema";
 import type { AdminUser } from "@/lib/auth";
 import { recordOperationalEvent } from "@/lib/operations";
+import type { ADMIN_AUDIT_CATEGORIES } from "@/lib/admin-audit-categories";
 
-export const ADMIN_AUDIT_CATEGORIES = {
-  access: "Acceso administrativo",
-  accounts: "Cuentas",
-  profiles: "Anuncios",
-  media: "Fotos, videos y contenido",
-  reviews: "Reseñas",
-  reports: "Reportes",
-  quality: "Pruebas y errores",
-  news: "Noticias",
-  sponsors: "Sitios asociados",
-  telegram: "Telegram",
-  settings: "Configuración",
-  security: "Accesos privados",
-  forum: "Foro privado beta",
-} as const;
+export { ADMIN_AUDIT_CATEGORIES } from "@/lib/admin-audit-categories";
 
 export const ADMIN_AUDIT_ACTIONS = {
   "agency.claim_verify":"Comprobó una vinculación de perfil de agencia",

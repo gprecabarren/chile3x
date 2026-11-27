@@ -1,20 +1,17 @@
-export const MOBILE_PUSH_MESSAGES = {
-  message: { body: "Tienes un mensaje nuevo.", url: "/mi-cuenta/mensajes" },
-  approved: { body: "Se aprobó uno de tus anuncios.", url: "/mi-cuenta#mis-anuncios" },
-  registration: { body: "Hay un nuevo registro.", url: "/admin/actividad?notify_state=unread&notify_kind=account_registered#notificaciones" },
-  moderation: { body: "Hay novedades para revisar.", url: "/admin/actividad?notify_state=unread#notificaciones" },
-  audit: { body: "Hay movimientos en el historial administrativo.", url: "/admin/actividad#eventos-administrativos" },
-  test: { body: "Tu dispositivo recibe las notificaciones de Chile3X.", url: "/" },
-} as const;
+import { MOBILE_PUSH_MESSAGES } from "./mobile-push-options";
+import { MOBILE_NOTICE_ICON } from "./brand-icon-paths";
 
-export type MobilePushKind = keyof typeof MOBILE_PUSH_MESSAGES;
+export { MOBILE_PUSH_MESSAGES };
 
-export function mobilePushPayload(kind: MobilePushKind, origin: string) {
+export function mobilePushPayload(kind: string, origin: string) {
   const notice = MOBILE_PUSH_MESSAGES[kind];
   return {
     ...notice, kind,
     web_push: 8030,
-    notification: { title: "Chile3X", body: notice.body, navigate: new URL(notice.url, origin).href, tag: kind },
+    notification: {
+      title: "Chile3X", body: notice.body, navigate: new URL(notice.url, origin).href,
+      icon: new URL(MOBILE_NOTICE_ICON, origin).href, tag: kind,
+    },
   };
 }
 

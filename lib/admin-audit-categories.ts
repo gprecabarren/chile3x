@@ -1,0 +1,15 @@
+export const ADMIN_AUDIT_CATEGORIES = {
+  access: "Acceso administrativo",
+  accounts: "Cuentas",
+  profiles: "Anuncios",
+  media: "Fotos, videos y contenido",
+  reviews: "Reseñas",
+  reports: "Reportes",
+  quality: "Pruebas y errores",
+  news: "Noticias",
+  sponsors: "Sitios asociados",
+  telegram: "Telegram",
+  settings: "Configuración",
+  security: "Accesos privados",
+  forum: "Foro privado beta",
+} as const;

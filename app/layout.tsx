@@ -21,6 +21,7 @@ import { emailVerificationDeadline, emailVerificationState } from "@/lib/email-v
 import { EmailVerificationDeadline } from "./EmailVerificationNotice";
 import { getSiteSettings, siteBaseUrl } from "@/lib/site-settings";
 import { socialCardImage, socialCardImageUrl } from "@/lib/seo";
+import { BRAND_APPLE_ICON, BRAND_ICON_SIZES, BRAND_SHORTCUT_ICON } from "@/lib/brand-icon-paths";
 import { DeferredClientFeatures } from "./DeferredClientFeatures";
 import { BrowserSessionBoundary } from "./BrowserSessionBoundary";
 import { BrowserSessionSetup } from "./BrowserSessionSetup";
@@ -67,15 +68,13 @@ export async function generateMetadata(): Promise<Metadata> {
     },
     icons: {
       icon: [
-        { url: "/chile3x-favicon-48-20261020.png", type: "image/png", sizes: "48x48" },
-        { url: "/chile3x-favicon-192-20261020.png", type: "image/png", sizes: "192x192" },
-        { url: "/chile3x-favicon-512-20261020.png", type: "image/png", sizes: "512x512" },
-        { url: "/chile3x-favicon-20261020.ico", type: "image/x-icon", sizes: "any" },
+        ...BRAND_ICON_SIZES,
+        { url: BRAND_SHORTCUT_ICON, type: "image/x-icon", sizes: "any" },
       ],
-      shortcut: "/chile3x-favicon-20261020.ico",
-      apple: [{ url: "/chile3x-apple-touch-20261020.png", type: "image/png", sizes: "180x180" }],
+      shortcut: BRAND_SHORTCUT_ICON,
+      apple: [{ url: BRAND_APPLE_ICON, type: "image/png", sizes: "180x180" }],
     },
-    manifest: "/site.webmanifest?v=20261116",
+    manifest: "/site.webmanifest?v=20261127",
   };
 }
 

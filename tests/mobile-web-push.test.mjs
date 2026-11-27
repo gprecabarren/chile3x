@@ -9,13 +9,14 @@ import { runInNewContext } from "node:vm";
 
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (specifier.startsWith("../lib/mobile-push-") && !specifier.endsWith(".ts")) specifier += ".ts";
+    if (/^\.\.?\/(?:lib\/)?(?:mobile-push-[\w-]+|admin-permissions|admin-audit-categories|brand-icon-paths)$/.test(specifier)) specifier += ".ts";
     return nextResolve(specifier, context);
   },
 });
 const { mobilePushPayload, MOBILE_PUSH_MESSAGES, readMobilePushSubscription } = await import("../lib/mobile-push-policy.ts");
 const { mobilePushKeys } = await import("../lib/mobile-push-keys.ts");
 const { deliverMobilePush } = await import("../worker/mobile-push.ts");
+const { canDeliverMobilePush, effectiveMobilePushPreferences, mobilePushSections, readMobilePushPreferences } = await import("../lib/mobile-push-options.ts");
 hooks.deregister();
 
 const secret = "A".repeat(43);
@@ -127,6 +128,70 @@ test("delivery encrypts Web Push, rechecks roles and removes expired provider en
   } finally { db.close(); }
 });
 
+test("mobile options are independent per installation and unknown or unauthorized kinds are rejected", () => {
+  const advertiser = { role: "advertiser" };
+  const moderator = { role: "admin", accessLevel: "moderator" };
+  const support = { role: "admin", accessLevel: "support" };
+  assert.deepEqual(effectiveMobilePushPreferences(advertiser), ["message", "approved"]);
+  assert.deepEqual(effectiveMobilePushPreferences(moderator), ["registration", "listing_created", "listing_updated", "media_pending"]);
+  assert.equal(effectiveMobilePushPreferences(moderator, { enabled_kinds: null, audit_enabled: 1 }).filter(kind => kind.startsWith("audit_")).length, 13);
+  assert.deepEqual(mobilePushSections(support).flatMap(section => section.options.map(option => option.kind)), ["report_pending", "bug_pending", "bug_reply"]);
+  assert.deepEqual(readMobilePushPreferences([], advertiser), []);
+  assert.equal(readMobilePushPreferences(["registration"], advertiser), null);
+  assert.equal(readMobilePushPreferences(["audit_media"], support), null);
+  assert.equal(readMobilePushPreferences(["message", "message"], advertiser), null);
+  assert.equal(readMobilePushPreferences(["unknown"], advertiser), null);
+  assert.equal(canDeliverMobilePush("forum_reply", moderator, { enabled_kinds: '["forum_reply"]', audit_enabled: 0 }), false);
+  assert.equal(canDeliverMobilePush("report_pending", support, { enabled_kinds: '["report_pending"]', audit_enabled: 0 }), true);
+
+  const db = fixture();
+  try {
+    db.exec(`
+      INSERT INTO mobile_push_devices (id,browser_key_hash,user_id,endpoint,public_key,auth_secret,enabled_kinds)
+      SELECT 'second_device','second_browser',user_id,endpoint || '/other',public_key,auth_secret,'["approved"]'
+      FROM mobile_push_devices WHERE id='test_owner';
+      UPDATE mobile_push_devices SET enabled_kinds='["message","media_approved"]' WHERE id='test_owner';
+      UPDATE mobile_push_devices SET enabled_kinds='["audit_media","media_pending"]' WHERE id='test_moderator';
+      INSERT INTO message_messages(id,conversation_id,sender_user_id,sender_role,body) VALUES
+        ('granular-message','push-chat','test_sender','visitor','Privado');
+      UPDATE profiles SET status='approved' WHERE id='push-profile';
+      INSERT INTO profile_media(id,profile_id,media_type,r2_key) VALUES ('test-image','push-profile','image','test/none');
+      UPDATE profile_media SET moderation_status='approved' WHERE id='test-image';
+      INSERT INTO admin_notifications(id,kind,summary) VALUES
+        ('ignored-new','profile_created','Nuevo'),('wanted-media','media_uploaded','Archivo');
+      INSERT INTO admin_audit_logs(id,actor_email,category,action,entity_type,summary) VALUES
+        ('ignored-login','admin@example.invalid','access','x','account','Acceso'),
+        ('wanted-audit-media','admin@example.invalid','media','x','profile','Archivo');
+    `);
+    const pending = () => db.prepare("SELECT device_id || ':' || kind AS notice FROM mobile_push_pending ORDER BY notice").all().map(row => row.notice);
+    assert.deepEqual(pending(), ["second_device:approved", "test_moderator:audit_media", "test_moderator:media_pending", "test_owner:media_approved", "test_owner:message"]);
+    db.exec("UPDATE mobile_push_devices SET enabled_kinds='[]' WHERE id='test_owner'");
+    assert.deepEqual(pending(), ["second_device:approved", "test_moderator:audit_media", "test_moderator:media_pending"]);
+  } finally { db.close(); }
+});
+
+test("city arrivals respect each visitor's opt-in and cannot consume the email alert", () => {
+  const db = fixture();
+  try {
+    db.exec(`
+      INSERT INTO profile_city_alerts(id,profile_id,user_id,city) VALUES
+        ('gps-1','push-profile','test_sender','Santiago');
+      UPDATE mobile_push_devices SET enabled_kinds='["city_arrival"]' WHERE id='test_sender';
+      UPDATE profiles SET city='Santiago',status='approved' WHERE id='push-profile';
+    `);
+    assert.equal(db.prepare("SELECT kind FROM mobile_push_pending WHERE device_id='test_sender'").get().kind, "city_arrival");
+    const alert = db.prepare("SELECT mobile_notified_at,notified_at FROM profile_city_alerts WHERE id='gps-1'").get();
+    assert.ok(alert.mobile_notified_at);
+    assert.equal(alert.notified_at, null);
+    db.exec(`
+      DELETE FROM mobile_push_pending;
+      UPDATE profiles SET city='Concepción' WHERE id='push-profile';
+      UPDATE profiles SET city='Santiago' WHERE id='push-profile';
+    `);
+    assert.equal(db.prepare("SELECT kind FROM mobile_push_pending WHERE device_id='test_sender'").get(), undefined);
+  } finally { db.close(); }
+});
+
 test("subscription providers and service worker destinations stay restricted", async () => {
   const keys = await mobilePushKeys(secret);
   assert.deepEqual(await mobilePushKeys(secret), keys);
@@ -142,9 +207,11 @@ test("subscription providers and service worker destinations stay restricted", a
   const handlers = new Map();
   const notices = [];
   runInNewContext(readFileSync("public/mobile-push-worker.js", "utf8"), {
+    URL,
     self: {
       addEventListener: (type, callback) => handlers.set(type, callback),
       registration: { showNotification: async (_title, options) => notices.push(options) },
+      location: { origin: "https://chile3x.cl" },
     },
   });
   assert.equal(handlers.has("fetch"), false);
@@ -152,9 +219,11 @@ test("subscription providers and service worker destinations stay restricted", a
     const notice = mobilePushPayload(kind, "https://chile3x.cl");
     assert.equal(notice.web_push, 8030);
     assert.equal(notice.notification.navigate, "https://chile3x.cl" + notice.url);
+    assert.match(notice.notification.icon, /chile3x-icon-black-192-\d+\.png$/);
     handlers.get("push")({ data: { json: () => notice }, waitUntil: () => {} });
   }
   handlers.get("push")({ data: { json: () => ({ body: "Prueba", url: "https://example.invalid" }) }, waitUntil: () => assert.fail("forbidden destination") });
+  handlers.get("push")({ data: { json: () => ({ body: "Prueba", url: "//example.invalid/admin/actividad" }) }, waitUntil: () => assert.fail("forbidden origin") });
   assert.equal(notices.length, Object.keys(MOBILE_PUSH_MESSAGES).length);
 });
 

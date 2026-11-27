@@ -1,13 +1,16 @@
 import { mobilePushKeys } from "../lib/mobile-push-keys";
-import { mobilePushPayload, MOBILE_PUSH_MESSAGES, readMobilePushSubscription, type MobilePushKind } from "../lib/mobile-push-policy";
+import { mobilePushPayload, MOBILE_PUSH_MESSAGES, readMobilePushSubscription } from "../lib/mobile-push-policy";
+import { canDeliverMobilePush } from "../lib/mobile-push-options";
+import { isAdminAccessLevel } from "../lib/admin-permissions";
 
 type PushEnv = Pick<Env, "DB" | "X_SETTINGS_ENCRYPTION_KEY">;
-type PushJob = { device_id: string; kind: MobilePushKind; revision: string; attempts: number };
+type PushJob = { device_id: string; kind: string; revision: string; attempts: number };
 export type PushDevice = { id: string; endpoint: string; public_key: string; auth_secret: string };
+type DeliveryDevice = PushDevice & { role: string; access_level: string | null; audit_enabled: number; enabled_kinds: string | null };
 const DELIVERY_TTL = 1800;
 const DEVICE_MAX_AGE = 180 * 86400;
 
-export async function sendMobilePush(db: D1Database, keys: NonNullable<Awaited<ReturnType<typeof mobilePushKeys>>>, device: PushDevice, kind: MobilePushKind) {
+export async function sendMobilePush(db: D1Database, keys: NonNullable<Awaited<ReturnType<typeof mobilePushKeys>>>, device: PushDevice, kind: string) {
   const subscription = { endpoint: device.endpoint, keys: { p256dh: device.public_key, auth: device.auth_secret } };
   if (!readMobilePushSubscription(subscription)) return "expired";
   let status: number;
@@ -16,7 +19,7 @@ export async function sendMobilePush(db: D1Database, keys: NonNullable<Awaited<R
     const details = webPush.generateRequestDetails(subscription, JSON.stringify(mobilePushPayload(kind, keys.subject)), {
       vapidDetails: keys, contentEncoding: "aes128gcm", TTL: DELIVERY_TTL, topic: kind, urgency: kind === "test" ? "high" : "normal",
     });
-    const headers = new Headers(Object.entries(details.headers).map(([key, value]) => [key, String(value)]));
+    const headers = new Headers(Object.entries(details.headers).map(([key, value]): [string, string] => [key, String(value)]));
     headers.delete("content-length");
     const response = await fetch(details.endpoint, { method: "POST", headers,
       body: details.body ? Uint8Array.from(details.body) : null, redirect: "manual", signal: AbortSignal.timeout(6000) });
@@ -48,16 +51,16 @@ export async function deliverMobilePush(env: PushEnv) {
       .bind(device_id, kind, revision).run();
     // A queued delivery never grants access. Revalidate opt-in and role after
     // the claim, and avoid exposing message content or audit metadata in push.
-    const device = await env.DB.prepare(`SELECT d.id,d.endpoint,d.public_key,d.auth_secret
+    const device = await env.DB.prepare(`SELECT d.id,d.endpoint,d.public_key,d.auth_secret,d.audit_enabled,d.enabled_kinds,u.role,a.access_level
       FROM mobile_push_devices d JOIN users u ON u.id=d.user_id
       JOIN mobile_push_pending p ON p.device_id=d.id
+      LEFT JOIN admin_github_access a ON a.user_id=u.id AND a.is_active=1
       WHERE d.id=? AND p.kind=? AND p.revision=? AND u.is_active=1
-        AND d.updated_at>=unixepoch()-? AND p.requested_at>=unixepoch()-?
-        AND CASE WHEN p.kind IN ('message','approved') OR (p.kind='test' AND u.role<>'admin') THEN u.role<>'admin'
-          ELSE u.role='admin' AND (p.kind<>'audit' OR d.audit_enabled=1)
-            AND EXISTS(SELECT 1 FROM admin_github_access a WHERE a.user_id=u.id AND a.is_active=1 AND a.access_level IN ('owner','administrator','moderator')) END`)
-      .bind(device_id, kind, revision, DEVICE_MAX_AGE, DELIVERY_TTL).first<PushDevice>();
-    if (!device || !MOBILE_PUSH_MESSAGES[kind] || attempts > 3) { await discard(); return; }
+        AND d.updated_at>=unixepoch()-? AND p.requested_at>=unixepoch()-?`)
+      .bind(device_id, kind, revision, DEVICE_MAX_AGE, DELIVERY_TTL).first<DeliveryDevice>();
+    const accessLevel = isAdminAccessLevel(device?.access_level) ? device.access_level : null;
+    if (!device || !MOBILE_PUSH_MESSAGES[kind] || attempts > 3
+      || !canDeliverMobilePush(kind, { role: device.role, accessLevel }, device)) { await discard(); return; }
     if (await sendMobilePush(env.DB, keys, device, kind) !== "retry") await discard();
   }));
 }

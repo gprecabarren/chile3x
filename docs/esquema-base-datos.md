@@ -12,6 +12,8 @@ La migración [0073_mobile_web_push.sql](../drizzle/0073_mobile_web_push.sql) ag
 
 La migración [0074_mobile_push_test_status.sql](../drizzle/0074_mobile_push_test_status.sql) añade `last_test_at` para limitar el envío inmediato de pruebas por dispositivo, independientemente de la cola de avisos automáticos.
 
+La migración [0075_mobile_push_preferences.sql](../drizzle/0075_mobile_push_preferences.sql) amplía los tipos en la cola y conserva sus filas y las suscripciones. `enabled_kinds` almacena la selección por dispositivo como lista JSON. `NULL` conserva el comportamiento anterior y una lista vacía desmarca todos los avisos automáticos. La vista de escritura `mobile_push_events` encola desde los triggers de la aplicación sin guardar otra copia del evento. `profile_city_alerts.mobile_notified_at` registra la inclusión en la cola móvil de un aviso territorial, separada del envío por correo.
+
 ### account_apple_identities
 
 Exportación: `accountAppleIdentities` en [schema.ts](../db/schema.ts).

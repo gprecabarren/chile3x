@@ -6,16 +6,22 @@
   "scope": "/",
   "icons": [
     {
-      "src": "/chile3x-favicon-192-20261020.png",
+      "src": "/chile3x-icon-black-192-20261127.png",
       "sizes": "192x192",
       "type": "image/png",
       "purpose": "any"
     },
     {
-      "src": "/chile3x-favicon-512-20261020.png",
+      "src": "/chile3x-icon-black-512-20261127.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
+    },
+    {
+      "src": "/chile3x-icon-black-maskable-512-20261127.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ],
   "theme_color": "#080a11",

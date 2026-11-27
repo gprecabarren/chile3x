@@ -12,7 +12,7 @@ Revisión del 29 de octubre, sin rutas nuevas: el gestor compartido separa las c
 
 ## Páginas
 
-Notificaciones móviles. `/mi-cuenta/avisos-moviles` habilita mensajes y anuncios aprobados por dispositivo. `/admin/avisos-moviles` requiere `audit.view` y permite incluir actividad administrativa. `GET /api/avisos-moviles` devuelve estado y clave pública. `POST /api/avisos-moviles` activa o desactiva los avisos, o envía una prueba inmediata que informa la respuesta del proveedor. Verifica la sesión y el origen en cada escritura. Los recursos instalables son `/site.webmanifest` y `/mobile-push-worker.js`.
+Notificaciones móviles. `/mi-cuenta/avisos-moviles` y `/admin/avisos-moviles` ofrecen opciones por sección y dispositivo, filtradas según los permisos vigentes. `GET /api/avisos-moviles` devuelve el estado, la clave pública, las opciones y la selección. `POST /api/avisos-moviles` activa o desactiva avisos, guarda los tipos seleccionados (`action=preferences`) o envía una prueba inmediata. Verifica la sesión y el origen en cada escritura. Los recursos instalables son `/site.webmanifest` y `/mobile-push-worker.js`.
 
 Carga múltiple (30 de octubre): sin rutas nuevas. Los selectores y el arrastre alimentan la misma selección validada; el envío requiere confirmar cada sección, también en la biblioteca exclusiva (`/api/mi-cuenta/contenido/medios`). El listado administrativo abre `/muestra/:handle` en otra pestaña con el acceso existente, sin crear otro enlace privado.
 

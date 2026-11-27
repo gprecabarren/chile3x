@@ -1,4 +1,5 @@
 import { ADMIN_AUDIT_ACTIONS } from "./admin-audit-actions";
+import { ADMIN_AUDIT_CATEGORIES } from "./admin-audit-categories";
 import type { MobilePushContext } from "./mobile-push-copy";
 import { mobilePushAudience } from "./mobile-push-options";
 
@@ -84,4 +85,28 @@ export function mobilePushRedirect(request: Request, path: string) {
     "x-robots-tag": "noindex, nofollow",
     "referrer-policy": "no-referrer",
   } });
+}
+
+export function preserveAuditNoticeAfterSignIn(request: Request, response: Response) {
+  const url = new URL(request.url);
+  const location = response.headers.get("location");
+  if (request.method !== "GET" || url.pathname !== "/admin/actividad" || !location || response.status !== 307) return response;
+  const signIn = new URL(location, url);
+  if (signIn.origin !== url.origin || signIn.pathname !== "/api/auth/github/start") return response;
+  const filters = new URLSearchParams();
+  const event = mobilePushReference(url.searchParams.get("evento"));
+  const area = url.searchParams.get("area");
+  const action = auditAction(url.searchParams.get("action"));
+  if (event) filters.set("evento", event);
+  if (area && Object.hasOwn(ADMIN_AUDIT_CATEGORIES, area)) filters.set("area", area);
+  if (action) filters.set("action", action);
+  if (!filters.size) return response;
+  if (url.searchParams.get("result") === "failure") filters.set("result", "failure");
+  // Use the incoming URL because the renderer can issue the sign-in redirect
+  // before it makes page search parameters available.
+  signIn.searchParams.set("return_to", `/admin/actividad?${filters}#eventos-administrativos`);
+  const headers = new Headers(response.headers);
+  headers.set("location", signIn.href);
+  headers.set("referrer-policy", "no-referrer");
+  return new Response(null, { status: 303, headers });
 }

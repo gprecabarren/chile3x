@@ -136,28 +136,18 @@ function entityHref(type: string, id: string | null, label: string | null, retur
 }
 
 export default async function AdminActivityPage({ searchParams }: { searchParams: Promise<ActivitySearchParams> }) {
-  const [admin, params] = await Promise.all([getCurrentAdmin(), searchParams]);
-  const eventId = mobilePushReference(params.evento);
-  const eventArea = option(params.area, ADMIN_AUDIT_CATEGORIES);
-  const eventAction = option(params.action, ADMIN_AUDIT_ACTIONS);
-  if (!admin) {
-    const previous = new URLSearchParams();
-    if (eventId) previous.set("evento", eventId);
-    if (eventArea) previous.set("area", eventArea);
-    if (eventAction) previous.set("action", eventAction);
-    if (params.result === "failure") previous.set("result", "failure");
-    const returnTo = previous.size ? `/admin/actividad?${previous}#eventos-administrativos` : "/admin/actividad";
-    redirect(`/api/auth/github/start?return_to=${encodeURIComponent(returnTo)}`);
-  }
+  const admin = await getCurrentAdmin();
+  if (!admin) redirect("/api/auth/github/start?return_to=/admin/actividad");
   if (!adminHasCapability(admin, "audit.view")) redirect("/admin/acceso-denegado?reason=permission");
-  const db = await getDb();
+  const [db, params] = await Promise.all([getDb(), searchParams]);
+  const eventId = mobilePushReference(params.evento);
   const result: "" | "success" | "failure" = params.result === "success" || params.result === "failure" ? params.result : "";
   const filters = {
     evento: eventId ?? "",
     q: (params.q ?? "").trim().slice(0, 120),
     admin: (params.admin ?? "").trim(),
-    area: eventArea,
-    action: eventAction,
+    area: option(params.area, ADMIN_AUDIT_CATEGORIES),
+    action: option(params.action, ADMIN_AUDIT_ACTIONS),
     entity: option(params.entity, ADMIN_AUDIT_ENTITY_TYPES),
     result,
     from: dateValue(params.from),

@@ -49,6 +49,10 @@ test("mobile push entry points preserve the private destination through sign-in"
     assert.match(response.headers.get("cache-control"), /private, no-store/);
     assert.match(response.headers.get("x-robots-tag"), /noindex/);
   }
+  const history = await render("/admin/actividad?area=profiles&action=sample.share&return_to=https%3A%2F%2Fexample.invalid");
+  assert.equal(history.status, 303);
+  assert.equal(new URL(history.headers.get("location")).searchParams.get("return_to"),
+    "/admin/actividad?area=profiles&action=sample.share#eventos-administrativos");
 });
 
 test("legacy network-derived city is ignored until a new trusted city is saved", async () => {

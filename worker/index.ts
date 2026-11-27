@@ -19,7 +19,7 @@ import { VISUAL_THEME_HEADER } from "../lib/site-theme-policy";
 import { adminMutationResponse } from "./admin-mutation-response";
 import { isSamplePath,PRIVATE_SAMPLE_HEADER,PRIVATE_SAMPLES_ENABLED } from "../lib/private-sample-policy";
 import { deliverMobilePush, purgeExpiredMobilePush } from "./mobile-push";
-import { mobilePushRedirect, resolveLegacyMobilePush } from "../lib/mobile-push-destination";
+import { mobilePushRedirect, preserveAuditNoticeAfterSignIn, resolveLegacyMobilePush } from "../lib/mobile-push-destination";
 
 const availableCitySlugs = new Set(cityDirectory.map(city => city.citySlug));
 
@@ -162,7 +162,8 @@ const worker = {
       }
     }
 
-    const response = withSecurityHeaders(adminMutationResponse(request,await handler.fetch(request, env, ctx)), url.pathname, hasPrivateSession(request));
+    const rendered = withSecurityHeaders(adminMutationResponse(request,await handler.fetch(request, env, ctx)), url.pathname, hasPrivateSession(request));
+    const response = url.pathname === "/admin/actividad" ? preserveAuditNoticeAfterSignIn(request, rendered) : rendered;
     if (url.pathname === "/") response.headers.set(HOME_LAYOUT_HEADER, home.layout);
     if (home.page) response.headers.set(VISUAL_THEME_HEADER, home.theme);
     if (!cache || !cacheKey || !isCacheableDocument(response)) {

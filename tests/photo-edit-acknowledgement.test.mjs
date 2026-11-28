@@ -56,7 +56,7 @@ test('parent deletion atomically queues public photos, stories, verification and
 });
 test('all content editors belong to one private navigation section',async()=>{
  for(const item of ADMIN_CONTENT_SECTIONS)assert.ok(isAdminContentPath(item.href));assert.ok(isAdminContentPath('/admin/contenido'));assert.equal(isAdminContentPath('/admin/configuracion/correo'),false);
- assert.match(await source('app/admin/contenido/page.tsx'),/privatePageMetadata/);assert.match(await source('app/admin/_components.tsx'),/href="\/admin\/contenido"/);
+ assert.match(await source('app/admin/contenido/page.tsx'),/privatePageMetadata/);assert.match(await source('app/admin/_components.tsx'),/href: "\/admin\/contenido", label: "Contenido del sitio"/);
  const manager=await source('app/mi-cuenta/ProfileMediaManager.tsx');assert.equal((manager.match(/Editar marca y rostros/g)||[]).length,2);
  const login=await source('app/ingresar/page.tsx');assert.match(login,/<PasswordEntry/);assert.match(await source('app/PasswordEntry.tsx'),/aria-pressed/);
  const processor=await source('app/api/admin/media/[mediaId]/procesar/route.ts');assert.doesNotMatch(processor,/profileMediaEdits|originalR2Key|private\/photo-bases/);assert.match(processor,/additionalOriginalStored:false/);

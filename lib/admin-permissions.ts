@@ -4,6 +4,7 @@ export type AdminAccessLevel = typeof ADMIN_ACCESS_LEVELS[number];
 
 export type AdminCapability =
   | "admins.manage"
+  | "announcement.manage"
   | "settings.manage"
   | "forum.manage"
   | "accounts.manage"
@@ -23,6 +24,7 @@ export type AdminCapability =
 
 export const ADMIN_CAPABILITY_LABELS: Record<AdminCapability, string> = {
   "admins.manage": "Agregar, cambiar y revocar administradores",
+  "announcement.manage": "Publicar el aviso de la cabecera del sitio",
   "settings.manage": "Cambiar la configuración general, SEO y contactos",
   "forum.manage": "Acceder y administrar el foro privado beta",
   "accounts.manage": "Administrar cuentas de anunciantes y testers",
@@ -59,7 +61,7 @@ export const ADMIN_ACCESS_DESCRIPTIONS: Record<AdminAccessLevel, string> = {
 
 export const ADMIN_ACCESS_CAPABILITIES: Record<AdminAccessLevel, readonly AdminCapability[]> = {
   owner: [
-    "admins.manage", "settings.manage", "forum.manage", "accounts.manage", "profiles.moderate", "profiles.recycle",
+    "admins.manage", "announcement.manage", "settings.manage", "forum.manage", "accounts.manage", "profiles.moderate", "profiles.recycle",
     "media.moderate", "reviews.moderate", "reports.manage", "bugs.manage",
     "news.manage", "telegram.view", "telegram.publish", "telegram.moderate", "telegram.manage", "audit.view", "private.view",
   ],
@@ -85,6 +87,8 @@ export function adminHasCapability(
   admin: { accessLevel: AdminAccessLevel; isProtectedOwner?: boolean } | null | undefined,
   capability: AdminCapability,
 ) {
-  if (capability === "admins.manage") return Boolean(admin?.accessLevel === "owner" && admin.isProtectedOwner);
+  if (capability === "admins.manage" || capability === "announcement.manage") {
+    return Boolean(admin?.accessLevel === "owner" && admin.isProtectedOwner);
+  }
   return Boolean(admin && ADMIN_ACCESS_CAPABILITIES[admin.accessLevel].includes(capability));
 }

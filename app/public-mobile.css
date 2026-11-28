@@ -1,6 +1,21 @@
 /* Mobile corrections only: navigation is not an action button. Keep the
    larger action labels without letting them inflate the header's controls. */
 @media (max-width:860px) {
+  :root body .panel-toolbar-tools { gap:6px; }
+  :root body .panel-toolbar-tools :is(.account-view-site,.admin-view-site) {
+    gap:4px;
+    min-height:40px;
+    max-width:108px;
+    white-space:normal;
+    text-align:right;
+    font-size:11px;
+    line-height:1.25;
+  }
+  :root body .panel-toolbar-tools :is(.account-view-site,.admin-view-site) > .action-icon {
+    width:14px;
+    height:14px;
+    flex-basis:14px;
+  }
   .sample-intake-page .profile-form .form-grid-three {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }

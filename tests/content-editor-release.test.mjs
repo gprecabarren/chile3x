@@ -76,7 +76,7 @@ test('private sample release remains guarded by capabilities and server routing'
  const worker=await source('worker/index.ts'),media=await source('lib/media.ts'),navigation=await source('app/admin/_components.tsx');
  assert.match(worker,/if\(!PRIVATE_SAMPLES_ENABLED&&/);
  assert.match(media,/PRIVATE_SAMPLES_ENABLED\?\[/);
- assert.match(navigation,/PRIVATE_SAMPLES_ENABLED&&adminHasCapability/);
+ assert.match(navigation,/visible: PRIVATE_SAMPLES_ENABLED && canManageAccounts && canManageListings/);
  const policy=await source('lib/private-samples.ts');
  assert.match(policy,/accounts.manage/);assert.match(policy,/profiles.moderate/);
  assert.doesNotMatch(await source('app/layout.tsx'),/import ["']\.\/muestra\/samples.css/);

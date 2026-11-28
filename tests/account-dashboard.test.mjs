@@ -7,7 +7,7 @@ const source = path => readFile(new URL('../' + path, import.meta.url), 'utf8');
 test('account navigation groups private social pages and keeps creation in listings', async () => {
   const [shell, tabs, home, active] = await Promise.all(['app/mi-cuenta/_components.tsx', 'app/mi-cuenta/AccountSocialTabs.tsx', 'app/mi-cuenta/page.tsx', 'app/mi-cuenta/AccountNavigationLink.tsx'].map(source));
   assert.doesNotMatch(shell, /Crear anuncio|Telegram y Miembros/);
-  assert.match(shell, /Favoritos y comentarios<UnreadMessagesBadge reviews/);
+  assert.match(shell, /label: "Favoritos y comentarios"[^\n]+grouped: true, badge: <UnreadMessagesBadge reviews/);
   assert.match(shell, /user.email/);
   for (const route of ['/mi-cuenta/favoritos', '/mi-cuenta/comentarios']) assert.ok(tabs.includes(route));
   assert.match(tabs, /aria-current/); assert.match(active, /grouped/);
@@ -33,7 +33,7 @@ test('email verification stays above every account page independently of activit
 
 test('account identity links back to the dashboard and truncates long email addresses', async () => {
   const [shell, css] = await Promise.all(['app/mi-cuenta/_components.tsx', 'app/mi-cuenta/account-workspace.css'].map(source));
-  assert.match(shell, /<Link className="account-home-link" href="\/mi-cuenta" title=\{user.email\} aria-label=/);
+  assert.match(shell, /<a className="account-home-link" href="\/mi-cuenta" title=\{user.email\} aria-label=/);
   assert.match(css, /\.account-sidebar-identity > a \{[^}]*min-width:0/);
   assert.match(css, /text-overflow:ellipsis; white-space:nowrap/);
   assert.match(css, /:focus-visible/);

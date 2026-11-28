@@ -6,6 +6,7 @@ import { AdminPageHeading, AdminShell } from "../_components";
 
 const sections = [
   ["operacion", "Operación", "Apertura de perfiles, moderación, planes y modo mantenimiento."],
+  ["aviso-publico", "Aviso del sitio", "Publica un mensaje importante en la franja roja de la cabecera."],
   ["google", "Google y medición", "Search Console y Google Analytics."],
   ["x", "Inicio con X", "Credenciales, estado y requisitos del acceso con X (Twitter)."],
   ["apple", "Inicio con Apple", "Credenciales, secretos y activación del acceso con Apple."],
@@ -22,12 +23,13 @@ export default async function AdminSettingsPage({ searchParams }: { searchParams
   if (!admin) redirect("/api/auth/github/start?return_to=/admin/configuracion");
   if (!adminHasCapability(admin, "settings.manage")) redirect("/admin/acceso-denegado?reason=permission");
   const params = await searchParams;
+  const visibleSections = sections.filter(([section]) => section !== "aviso-publico" || adminHasCapability(admin, "announcement.manage"));
 
   return <AdminShell user={admin}><div className="admin-content">
     <AdminPageHeading eyebrow="CONFIGURACIÓN DEL PORTAL" title="Configuración" description="Cada área tiene su propia pantalla para que puedas ajustar el sitio sin mezclar ajustes operativos, SEO y contenido." backHref="/admin" />
     {params.saved === "1" && <p className="admin-success" role="status">Configuración guardada.</p>}
     <section className="admin-settings-hub" aria-label="Categorías de configuración">
-      {sections.map(([slug, title, description], index) => <Link prefetch={false} href={`/admin/configuracion/${slug}`} key={slug}><span>{String(index + 1).padStart(2, "0")}</span><div><p>{title}</p><small>{description}</small></div><b>→</b></Link>)}
+      {visibleSections.map(([slug, title, description], index) => <Link prefetch={false} href={`/admin/configuracion/${slug}`} key={slug}><span>{String(index + 1).padStart(2, "0")}</span><div><p>{title}</p><small>{description}</small></div><b>→</b></Link>)}
     </section>
   </div></AdminShell>;
 }

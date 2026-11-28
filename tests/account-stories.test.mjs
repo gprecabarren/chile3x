@@ -43,7 +43,7 @@ test('account story summary isolates owners, trash and expiration with two bound
 
 test('stories are discoverable in normal account headers, never anonymous/admin headers, and stay private',async()=>{
  const [header,shell,home,selector,manager,route]=await Promise.all(['app/directorio/_components.tsx','app/mi-cuenta/_components.tsx','app/mi-cuenta/page.tsx','app/mi-cuenta/historias/page.tsx','app/mi-cuenta/[profileId]/historias/page.tsx','app/api/historias/route.ts'].map(source));
- assert.match(header,/hasUserSession && !hasAdminSession[^\n]*\/mi-cuenta\/historias/);assert.match(shell,/href="\/mi-cuenta\/historias"/);
+ assert.match(header,/hasUserSession && !hasAdminSession[^\n]*\/mi-cuenta\/historias/);assert.match(shell,/href: "\/mi-cuenta\/historias", label: "Historias"/);
  assert.ok(home.indexOf('<AccountStoriesOverview')<home.indexOf('Rendimiento de tus anuncios'));
  assert.match(selector,/privatePageMetadata/);assert.match(selector,/getCurrentUser/);assert.match(selector,/getAccountStoryOverview/);
  assert.match(manager,/profileAccessCondition\(user.id,"stories"\)/);assert.match(manager,/canPublish=\{canPublish\}/);
@@ -71,14 +71,13 @@ test('OnlyFans keeps its validated contact flow and uses a local decorative bran
  assert.match(styles,/\.profile-contact-actions \.onlyfans-brand-mark/);
 });
 
-test('panel drawers replace the logo with an explicit home return link, keeping toolbar labels separate',async()=>{
+test('panel drawers show Resumen in the head, keeping toolbar labels separate',async()=>{
  for(const kind of ['admin','mi-cuenta']){
   const shell=await source(`app/${kind}/_components.tsx`);
   const workspace=await source(`app/${kind}/${kind==='admin'?'AdminWorkspace':'AccountWorkspace'}.tsx`);
-  const sidebarBrand=shell.match(/const brand\s*=([^;]+);/)[1];
-  assert.match(sidebarBrand,/href="\/" className="sidebar-return-site"/);
-  assert.match(sidebarBrand,/<span aria-hidden="true">←<\/span><span>Volver al sitio web<\/span>/);
-  assert.doesNotMatch(sidebarBrand,/OfficialChile3xLogo|MI CUENTA|ADMINISTRADOR/);
+  assert.match(shell,/overview=\{<\w+ className="panel-sidebar-summary" href=\{overview.href\}>\{overview.label\}/);
+  assert.match(workspace,/-sidebar-head">\{overview\}/);
+  assert.doesNotMatch(workspace,/-sidebar-head">\{toolbarBrand\}/);
   assert.match(shell,/toolbarBrand=\{toolbarBrand\}/);assert.match(workspace,/>\{toolbarBrand\}<\/div>/);
   assert.doesNotMatch(workspace,/toolbar-brand">\{brand\}/);
  }

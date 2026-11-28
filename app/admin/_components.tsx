@@ -1,4 +1,5 @@
 import { ActionButton } from "@/app/ActionButton";
+import type { PanelSearchEntry } from "@/app/PanelSectionSearch";
 import Link from "@/app/NavigationLink";
 import type { ReactNode } from "react";
 import { and, count, eq, isNull, or } from "drizzle-orm";
@@ -76,7 +77,9 @@ async function getOpenTelegramCasesCount() {
   }
 }
 
-function AdminNavigation({
+type AdminNavigationEntry = PanelSearchEntry & { visible?: boolean; badge?: ReactNode; hasPending?: boolean; beta?: string };
+
+function adminNavigation({
   user,
   pendingCount,
   pendingMedia,
@@ -91,28 +94,34 @@ function AdminNavigation({
   pendingBugs: number;
   pendingTelegram: number;
 }) {
-  return (
-    <nav aria-label="Administración">
-      <AdminSidebarLink href="/admin">Resumen</AdminSidebarLink>
-      {adminHasCapability(user, "profiles.moderate") && <AdminSidebarLink className={pendingCount > 0 ? "admin-nav-alert" : undefined} href="/admin/anuncios-publicaciones">Anuncios<AdminPendingCount key={pendingCount} kind="pendingProfiles" initial={pendingCount} /></AdminSidebarLink>}
-      {adminHasCapability(user,"accounts.manage")&&adminHasCapability(user,"profiles.moderate")&&<AdminSidebarLink href="/admin/agencias">Agencias y vinculaciones</AdminSidebarLink>}
-      {PRIVATE_SAMPLES_ENABLED&&adminHasCapability(user,"accounts.manage")&&adminHasCapability(user,"profiles.moderate")&&<AdminSidebarLink href="/admin/muestras">Muestras privadas</AdminSidebarLink>}
-      {adminHasCapability(user, "media.moderate") && <AdminSidebarLink className={pendingMedia > 0 ? "admin-nav-alert" : undefined} href="/admin/medios">Medios<AdminPendingCount key={pendingMedia} kind="pendingMedia" initial={pendingMedia} /></AdminSidebarLink>}
-      {adminHasCapability(user, "reviews.moderate") && <AdminSidebarLink href="/admin/resenas">Reseñas</AdminSidebarLink>}
-      {adminHasCapability(user, "reports.manage") && <AdminSidebarLink className={pendingReports > 0 ? "admin-nav-alert" : undefined} href="/admin/reportes">Reportes<AdminPendingCount key={pendingReports} kind="pendingReports" initial={pendingReports} /></AdminSidebarLink>}
-      {(adminHasCapability(user, "bugs.manage") || adminHasCapability(user, "settings.manage")) && <AdminSidebarLink className={pendingBugs > 0 ? "admin-nav-alert" : undefined} href="/admin/testing">Testing<AdminPendingCount key={pendingBugs} kind="pendingBugs" initial={pendingBugs} /></AdminSidebarLink>}
-      {adminHasCapability(user, "accounts.manage") && <AdminSidebarLink href="/admin/cuentas">Cuentas</AdminSidebarLink>}
-      {(adminHasCapability(user, "news.manage")||adminHasCapability(user, "settings.manage"))&&<AdminSidebarLink href="/admin/contenido">Contenido del sitio</AdminSidebarLink>}
-      {adminHasCapability(user, "telegram.view") && <AdminSidebarLink className={pendingTelegram > 0 ? "admin-nav-alert" : undefined} href="/admin/telegram">Telegram<AdminPendingCount key={pendingTelegram} kind="pendingTelegram" initial={pendingTelegram} /></AdminSidebarLink>}
-      {adminHasCapability(user, "audit.view") && <AdminSidebarLink href="/admin/actividad">Actividad</AdminSidebarLink>}
-      {mobilePushSections(user).length > 0 && <AdminSidebarLink href="/admin/avisos-moviles">Notificaciones</AdminSidebarLink>}
-      {canViewEmailHistory(user) && <AdminSidebarLink href="/admin/correos">Historial correos</AdminSidebarLink>}
-      {adminHasCapability(user, "settings.manage") && <AdminSidebarLink href="/admin/configuracion">Configuración</AdminSidebarLink>}
-      {adminHasCapability(user, "forum.manage") && <AdminSidebarLink href="/foro">Foro <small>beta privada</small></AdminSidebarLink>}
-      {adminHasCapability(user, "admins.manage") && <AdminSidebarLink href="/admin/administradores">Administradores</AdminSidebarLink>}
-      <AdminSidebarLink href="/admin/ayuda">Ayuda <small>beta</small></AdminSidebarLink>
-    </nav>
-  );
+  const canManageListings = adminHasCapability(user, "profiles.moderate");
+  const canManageAccounts = adminHasCapability(user, "accounts.manage");
+  const canManageSettings = adminHasCapability(user, "settings.manage");
+  const entries: AdminNavigationEntry[] = [
+    { href: "/admin/anuncios-publicaciones", label: "Anuncios", keywords: ["publicaciones", "moderación", "perfiles"], visible: canManageListings,
+      hasPending: pendingCount > 0, badge: <AdminPendingCount key={pendingCount} kind="pendingProfiles" initial={pendingCount} /> },
+    { href: "/admin/agencias", label: "Agencias y vinculaciones", keywords: ["traspasos", "invitaciones"], visible: canManageAccounts && canManageListings },
+    { href: "/admin/muestras", label: "Muestras privadas", keywords: ["previsualizaciones"], visible: PRIVATE_SAMPLES_ENABLED && canManageAccounts && canManageListings },
+    { href: "/admin/medios", label: "Medios", keywords: ["fotos", "imágenes", "videos", "archivos"], visible: adminHasCapability(user, "media.moderate"),
+      hasPending: pendingMedia > 0, badge: <AdminPendingCount key={pendingMedia} kind="pendingMedia" initial={pendingMedia} /> },
+    { href: "/admin/resenas", label: "Reseñas", keywords: ["comentarios"], visible: adminHasCapability(user, "reviews.moderate") },
+    { href: "/admin/reportes", label: "Reportes", keywords: ["denuncias"], visible: adminHasCapability(user, "reports.manage"),
+      hasPending: pendingReports > 0, badge: <AdminPendingCount key={pendingReports} kind="pendingReports" initial={pendingReports} /> },
+    { href: "/admin/testing", label: "Testing", keywords: ["pruebas", "errores", "bugs"], visible: adminHasCapability(user, "bugs.manage") || canManageSettings,
+      hasPending: pendingBugs > 0, badge: <AdminPendingCount key={pendingBugs} kind="pendingBugs" initial={pendingBugs} /> },
+    { href: "/admin/cuentas", label: "Cuentas", keywords: ["usuarios", "anunciantes"], visible: canManageAccounts },
+    { href: "/admin/contenido", label: "Contenido del sitio", keywords: ["páginas", "diseño", "SEO"], visible: adminHasCapability(user, "news.manage") || canManageSettings },
+    { href: "/admin/telegram", label: "Telegram", visible: adminHasCapability(user, "telegram.view"), hasPending: pendingTelegram > 0,
+      badge: <AdminPendingCount key={pendingTelegram} kind="pendingTelegram" initial={pendingTelegram} /> },
+    { href: "/admin/actividad", label: "Actividad", keywords: ["auditoría", "historial"], visible: adminHasCapability(user, "audit.view") },
+    { href: "/admin/avisos-moviles", label: "Notificaciones", keywords: ["avisos", "app", "iOS", "Android", "Chrome"], visible: mobilePushSections(user).length > 0 },
+    { href: "/admin/correos", label: "Historial correos", keywords: ["correo", "email", "envíos"], visible: canViewEmailHistory(user) },
+    { href: "/admin/configuracion", label: "Configuración", keywords: ["ajustes", "opciones"], visible: canManageSettings },
+    { href: "/foro", label: "Foro", beta: "beta privada", visible: adminHasCapability(user, "forum.manage") },
+    { href: "/admin/administradores", label: "Administradores", keywords: ["accesos", "GitHub", "roles"], visible: adminHasCapability(user, "admins.manage") },
+    { href: "/admin/ayuda", label: "Ayuda", keywords: ["soporte", "guías"], beta: "beta" },
+  ];
+  return entries.filter(entry => entry.visible !== false);
 }
 
 export async function AdminShell({ user, children }: { user: AdminUser; children: ReactNode }) {
@@ -124,10 +133,36 @@ export async function AdminShell({ user, children }: { user: AdminUser; children
     adminHasCapability(user, "bugs.manage") ? getNewBugReportsCount() : 0,
     adminHasCapability(user, "telegram.view") ? getOpenTelegramCasesCount() : 0,
   ]);
-  const brand=<div className="admin-sidebar-brand"><Link href="/" className="sidebar-return-site"><span aria-hidden="true">←</span><span>Volver al sitio web</span></Link></div>;
-  const toolbarBrand=<Link className="admin-home-link" href="/admin" aria-label="Ir al resumen de administración">ADMINISTRADOR</Link>;
+  const entries = adminNavigation({ user, pendingCount, pendingMedia, pendingReports, pendingBugs, pendingTelegram });
+  const overview = { href: "/admin", label: "Resumen", keywords: ["inicio", "panel"] };
+  const content = ADMIN_CONTENT_SECTIONS.filter(section => adminHasCapability(user, section.capability));
+  const searchEntries: PanelSearchEntry[] = [
+    overview,
+    ...entries.map(({ href, label, keywords }) => ({ href, label, keywords })),
+    ...content.map(({ href, label, scope }) => ({ href, label, keywords: [scope] })),
+  ];
+  if (entries.some(entry => entry.href === "/admin/muestras")) {
+    searchEntries.push({ href: "/admin/muestras/fichas-formulario", label: "Fichas formulario", keywords: ["recibidas", "muestras"] });
+  }
+  if (entries.some(entry => entry.href === "/admin/avisos-moviles")) {
+    searchEntries.push({ href: "/admin/avisos-windows", label: "Avisos en Windows", keywords: ["app", "notificaciones", "escritorio"] });
+  }
+  if (adminHasCapability(user, "announcement.manage")) {
+    searchEntries.push({ href: "/admin/configuracion/aviso-publico", label: "Aviso del sitio", keywords: ["franja", "banner", "anuncio público"] });
+  }
+  const toolbarBrand=<a className="admin-home-link" href="/admin" aria-label="Ir al resumen de administración">ADMINISTRADOR</a>;
   const identity=<><div className="admin-sidebar-identity"><div><strong title={`@${displayLogin}`}>@{displayLogin}</strong><small>{ADMIN_ACCESS_LABELS[user.accessLevel]} · Sesión administrativa</small></div></div><form action="/api/auth/logout" method="post"><ActionButton type="submit" title="Cerrar la sesión administrativa">Cerrar sesión administrador</ActionButton></form></>;
-  return <AdminWorkspace brand={brand} toolbarBrand={toolbarBrand} identity={identity} navigation={<AdminNavigation user={user} pendingCount={pendingCount} pendingMedia={pendingMedia} pendingReports={pendingReports} pendingBugs={pendingBugs} pendingTelegram={pendingTelegram} />}><ContentNavigation hrefs={ADMIN_CONTENT_SECTIONS.filter(section=>adminHasCapability(user,section.capability)).map(section=>section.href)}/>{children}</AdminWorkspace>;
+  return <AdminWorkspace
+    overview={<AdminSidebarLink className="panel-sidebar-summary" href={overview.href}>{overview.label}</AdminSidebarLink>}
+    toolbarBrand={toolbarBrand}
+    identity={identity}
+    searchEntries={searchEntries}
+    navigation={<nav aria-label="Administración">
+      {entries.map(({ href, label, beta, badge, hasPending }) => <AdminSidebarLink key={href} href={href} className={hasPending ? "admin-nav-alert" : undefined}>
+        {label}{beta && <small>{beta}</small>}{badge}
+      </AdminSidebarLink>)}
+    </nav>}
+  ><ContentNavigation hrefs={content.map(section => section.href)} />{children}</AdminWorkspace>;
 }
 
 export function AdminPageHeading({ eyebrow, title, description, children, backHref }: {

@@ -15,6 +15,7 @@ import { VISUAL_THEMES } from "@/lib/site-theme-policy";
 import { settingsReturnPath } from "@/lib/admin-testing-policy";
 import { parseHomeTexts } from "@/lib/home-content-policy";
 import {publicSiteOrigin} from "@/lib/public-site-url";
+import { readSiteAnnouncement, SITE_ANNOUNCEMENT_LIMIT } from "@/lib/site-announcement";
 
 const allowedSettings = {
   listing_open: new Set(["closed", "waitlist", "open"]),
@@ -61,6 +62,13 @@ export async function POST(request: NextRequest) {
   const updatedAt = new Date().toISOString();
   const rows: Array<{ key: string; value: string; updatedBy: string; updatedAt: string }> = [];
   const set = (key: string, value: string) => rows.push({ key, value, updatedBy: admin.id, updatedAt });
+  if (formData.has("site_announcement_enabled") || formData.has("site_announcement_message")) {
+    if (!adminHasCapability(admin, "announcement.manage")) return new Response("El aviso está reservado al propietario del sitio.", { status: 403 });
+    const announcement = readSiteAnnouncement(formData);
+    if (!announcement) return new Response(`Elige el estado del aviso y escribe un mensaje de hasta ${SITE_ANNOUNCEMENT_LIMIT} caracteres para publicarlo.`, { status: 400 });
+    set("site_announcement_enabled", announcement.enabled);
+    set("site_announcement_message", announcement.text);
+  }
   for(const layout of ["classic","compact"] as const){
     const key=`home_content_${layout}`;if(!formData.has(key))continue;
     const value=formData.get(key);if(typeof value!=="string"||value.length>40_000)return new Response("Contenido del home demasiado extenso.",{status:400});

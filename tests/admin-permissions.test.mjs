@@ -10,6 +10,13 @@ test("only the protected owner can manage administrative grants", () => {
   assert.equal(adminHasCapability(admin("administrator"), "admins.manage"), false);
 });
 
+test("the public header announcement is reserved to the protected owner", () => {
+  assert.equal(adminHasCapability(admin("owner", true), "announcement.manage"), true);
+  assert.equal(adminHasCapability(admin("owner"), "announcement.manage"), false);
+  assert.equal(adminHasCapability(admin("administrator"), "announcement.manage"), false);
+  assert.equal(adminHasCapability(null, "announcement.manage"), false);
+});
+
 test("each delegated role receives only its intended capabilities", () => {
   assert.equal(adminHasCapability(admin("administrator"), "settings.manage"), true);
   assert.equal(adminHasCapability(admin("moderator"), "profiles.moderate"), true);

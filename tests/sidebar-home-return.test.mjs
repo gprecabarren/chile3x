@@ -1,19 +1,21 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {readFile} from 'node:fs/promises';
-import {GLASS_STYLESHEET} from '../lib/site-theme-policy.ts';
 
 const source=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 
-test('both panel sidebar heads use a plain home link with a decorative arrow, not a logo or action button',async()=>{
+test('both sidebars put Resumen in the head and leave the homepage link in the toolbar',async()=>{
  for(const panel of ['admin','mi-cuenta']){
   const component=await source(`app/${panel}/_components.tsx`);
-  const brand=component.match(/const brand\s*=([^;]+);/)?.[1];
-  assert.ok(brand);
-  assert.match(brand,/<Link href="\/" className="sidebar-return-site">/);
-  assert.match(brand,/<span aria-hidden="true">←<\/span><span>Volver al sitio web<\/span>/);
-  assert.doesNotMatch(brand,/OfficialChile3xLogo|<img\b|button-primary|target=|onClick=/);
+  const workspace=await source(panel==='admin'?'app/admin/AdminWorkspace.tsx':'app/mi-cuenta/AccountWorkspace.tsx');
+  assert.match(component,/const overview = \{ href: "\/(?:admin|mi-cuenta)", label: "Resumen"/);
+  assert.match(component,/overview=\{<\w+ className="panel-sidebar-summary" href=\{overview.href\}/);
+  assert.match(workspace,/-sidebar-head">\{overview\}/);
+  assert.doesNotMatch(component,/sidebar-return-site/);
  }
+ const tools=await source('app/PanelToolbarTools.tsx');
+ assert.match(tools,/<ActionAnchor className=\{panel \+ "-view-site"\} href="\/">/);
+ assert.match(tools,/<ActionIcon name="back" \/><span>Volver a la página principal<\/span>/);
 });
 
 test('both sidebar footers omit initial avatars, enlarge identity text and compact the home-link area',async()=>{
@@ -29,11 +31,9 @@ test('both sidebar footers omit initial avatars, enlarge identity text and compa
  assert.match(css,/sidebar-identity small \{ font-size:12px; line-height:1.5; \}/);
 });
 
-test('shared return link wraps on narrow drawers, retains a touch target and focus, and avoids the old logo box',async()=>{
- const [base,legacy,glass]=await Promise.all(['app/modern-controls.css','app/panel-foundations.css','public'+GLASS_STYLESHEET].map(source));
- assert.match(base,/\.sidebar-return-site\s*\{[^}]*display:flex;[^}]*gap:10px;[^}]*min-width:0;[^}]*min-height:44px;[^}]*background:transparent;/);
- assert.match(base,/\.sidebar-return-site > span:last-child\s*\{[^}]*white-space:normal;[^}]*overflow-wrap:break-word;/);
- assert.match(base,/\.sidebar-return-site:focus-visible\s*\{[^}]*outline:2px/);
- assert.equal((legacy.match(/a:first-child:not\(\.sidebar-return-site\)/g)??[]).length,4);
- assert.match(glass,/\.sidebar-return-site\s*\{[^}]*background:transparent!important;[^}]*box-shadow:none!important;/);
+test('shared toolbar return link wraps on narrow screens and retains the icon and touch target',async()=>{
+ const [base,mobile]=await Promise.all(['app/action-controls.css','app/public-mobile.css'].map(source));
+ assert.match(base,/\.panel-toolbar-tools \{[^}]*justify-content:flex-end/);
+ assert.match(mobile,/\.panel-toolbar-tools :is\(\.account-view-site,\.admin-view-site\) \{[^}]*min-height:40px;[^}]*white-space:normal;[^}]*font-size:11px/);
+ assert.match(mobile,/\.panel-toolbar-tools :is\(\.account-view-site,\.admin-view-site\) > \.action-icon \{[^}]*flex-basis:14px/);
 });

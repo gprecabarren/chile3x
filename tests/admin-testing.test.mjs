@@ -60,6 +60,6 @@ test("old routes are lightweight redirects and the form and navigation use the n
   for (const old of [bugs, home]) assert.match(old, /, 307\)/);
   for (const old of [bugs, home]) assert.doesNotMatch(old, /getDb|<form|AdminShell/);
   assert.match(api, /testingBugReportsPath\(status, true\)/);
-  assert.match(shell, /href="\/admin\/testing">Testing/);
+  assert.match(shell, /href: "\/admin\/testing", label: "Testing"/);
   assert.match(preview, /href=\{HOME_TESTING_PATH\}/);
 });

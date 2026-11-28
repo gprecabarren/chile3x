@@ -1,6 +1,5 @@
 "use client";
 import { usePathname } from "next/navigation";
-import Link from "@/app/NavigationLink";
 import type { ReactNode } from "react";
 import {isAdminContentPath} from "@/lib/admin-content-navigation";
 const paths:Record<string,string>={
@@ -26,5 +25,5 @@ const paths:Record<string,string>={
 };
 export function AdminSidebarLink({href,children,className}:{href:string;children:ReactNode;className?:string}){
  const pathname=usePathname(),active=href==='/admin'?pathname===href:href==='/admin/contenido'?isAdminContentPath(pathname):href==='/admin/configuracion'&&isAdminContentPath(pathname)?false:pathname===href||pathname?.startsWith(href+'/');
- return <Link href={href} prefetch={false} className={`${className??''}${active?' is-current':''}`} aria-current={active?'page':undefined}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[href]??paths['/admin']} /></svg><span>{children}</span></Link>;
+ return <a href={href} className={`${className??''}${active?' is-current':''}`} aria-current={active?'page':undefined}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[href]??paths['/admin']} /></svg><span>{children}</span></a>;
 }

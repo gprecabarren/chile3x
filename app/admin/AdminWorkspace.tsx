@@ -2,12 +2,14 @@
 import { ActionButton } from "@/app/ActionButton";
 
 import { useEffect,useRef,useState,type ReactNode } from "react";
-import Link from "@/app/NavigationLink";
 import "./admin-workspace.css";
-import { ActionIcon } from "@/app/ActionIcon";
+import { PanelToolbarTools } from "@/app/PanelToolbarTools";
+import type { PanelSearchEntry } from "@/app/PanelSectionSearch";
 import { useMobilePushAnchor } from "@/app/useMobilePushAnchor";
 
-export function AdminWorkspace({brand,toolbarBrand,navigation,identity,children}:{brand:ReactNode;toolbarBrand:ReactNode;navigation:ReactNode;identity:ReactNode;children:ReactNode}){
+export function AdminWorkspace({overview,toolbarBrand,navigation,searchEntries,identity,children}:{
+ overview:ReactNode;toolbarBrand:ReactNode;navigation:ReactNode;searchEntries:PanelSearchEntry[];identity:ReactNode;children:ReactNode;
+}){
  useMobilePushAnchor();
  const [collapsed,setCollapsed]=useState(false),[mobileOpen,setMobileOpen]=useState(false);
  const sidebar=useRef<HTMLElement>(null),mobileToggle=useRef<HTMLButtonElement>(null),closeButton=useRef<HTMLButtonElement>(null);
@@ -31,7 +33,7 @@ export function AdminWorkspace({brand,toolbarBrand,navigation,identity,children}
  return <div className={`admin-workspace${collapsed?' is-desktop-collapsed':''}${mobileOpen?' is-mobile-open':''}`}>
   {mobileOpen&&<ActionButton className="admin-sidebar-backdrop" aria-label="Cerrar menú administrativo" type="button" onClick={()=>setMobileOpen(false)} />}
   <aside className="admin-sidebar" id="admin-sidebar" ref={sidebar} role={mobileOpen?'dialog':undefined} aria-modal={mobileOpen||undefined} aria-label="Menú administrativo" inert={collapsed&&!mobileOpen||undefined} onClick={event=>{if(event.target instanceof Element&&event.target.closest('a[href]'))setMobileOpen(false);}}>
-   <div className="admin-sidebar-head">{brand}<ActionButton className="admin-drawer-close" type="button" ref={closeButton} aria-label="Cerrar menú administrativo" onClick={()=>setMobileOpen(false)}>×</ActionButton></div>
+   <div className="admin-sidebar-head">{overview}<ActionButton className="admin-drawer-close" type="button" ref={closeButton} aria-label="Cerrar menú administrativo" onClick={()=>setMobileOpen(false)}>×</ActionButton></div>
    <div className="admin-sidebar-navigation">{navigation}</div>
    <footer className="admin-sidebar-footer">{identity}</footer>
   </aside>
@@ -39,7 +41,8 @@ export function AdminWorkspace({brand,toolbarBrand,navigation,identity,children}
    <header className="admin-toolbar">
     <ActionButton className="admin-desktop-toggle" type="button" aria-label={collapsed?'Expandir menú administrativo':'Contraer menú administrativo'} aria-expanded={!collapsed} aria-controls="admin-sidebar" onClick={()=>setCollapsed(value=>!value)}>{hamburger}</ActionButton>
     <ActionButton className="admin-mobile-toggle" type="button" ref={mobileToggle} aria-label="Abrir menú administrativo" aria-expanded={mobileOpen} aria-controls="admin-sidebar" onClick={()=>setMobileOpen(true)}>{hamburger}</ActionButton>
-    <div className="admin-toolbar-brand">{toolbarBrand}</div><Link className="admin-view-site" href="/"><ActionIcon name="back" /><span>Volver al sitio web</span></Link>
+    <div className="admin-toolbar-brand">{toolbarBrand}</div>
+    <PanelToolbarTools panel="admin" entries={searchEntries} />
    </header>
    {children}
   </main>

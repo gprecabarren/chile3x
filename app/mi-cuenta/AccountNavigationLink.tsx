@@ -2,7 +2,6 @@
 
 import { usePathname } from "next/navigation";
 import type { ComponentProps } from "react";
-import Link from "@/app/NavigationLink";
 
 // El mismo trazo y tamaño que los iconos del menú administrativo.
 const paths: Record<string, string> = {
@@ -20,15 +19,15 @@ const paths: Record<string, string> = {
   "/mi-cuenta/ayuda": "M9 8a3 3 0 1 1 4 3c-1 1-1 1-1 3M12 18h.01M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0",
 };
 
-export function AccountNavigationLink({ grouped = false, ...props }: ComponentProps<typeof Link> & { grouped?: boolean }) {
+export function AccountNavigationLink({ grouped = false, ...props }: ComponentProps<"a"> & { grouped?: boolean; href: string }) {
   const pathname = usePathname();
   const fullHref = String(props.href);
   const href = fullHref.split("#")[0];
   const active = grouped
     ? pathname === "/mi-cuenta/favoritos" || pathname === "/mi-cuenta/comentarios"
     : !fullHref.includes("#") && (pathname === href || (href !== "/mi-cuenta" && pathname.startsWith(`${href}/`)) || (href === "/mi-cuenta/historias" && /^\/mi-cuenta\/[^/]+\/historias$/.test(pathname)));
-  return <Link {...props} className={`${props.className ?? ""}${active ? " is-current" : ""}`} aria-current={active ? "page" : undefined}>
+  return <a {...props} className={`${props.className ?? ""}${active ? " is-current" : ""}`} aria-current={active ? "page" : undefined}>
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[fullHref] ?? paths[href] ?? paths["/mi-cuenta"]} /></svg>
     <span>{props.children}</span>
-  </Link>;
+  </a>;
 }

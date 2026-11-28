@@ -1,0 +1,107 @@
+.panel-section-search { flex: 0 0 auto; }
+
+:is(.admin-toolbar, .account-toolbar) :is(.panel-search-trigger, .panel-search-close).button {
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  inline-size: 42px;
+  block-size: 42px;
+  min-block-size: 42px;
+  padding: 0;
+  border-radius: var(--corner-9);
+}
+
+.panel-section-search .action-icon { flex: 0 0 auto; margin: 0; }
+
+.panel-search-dialog {
+  box-sizing: border-box;
+  position: fixed;
+  inset: clamp(12px, 7dvh, 72px) 0 auto;
+  inline-size: min(540px, calc(100% - 24px));
+  max-block-size: calc(100dvh - clamp(12px, 7dvh, 72px) - 12px);
+  margin: 0 auto;
+  padding: 0;
+  border: 1px solid var(--glass-border, #43516a);
+  border-radius: var(--corner-14);
+  color: #f1f5fc;
+  background: #151c2b;
+  box-shadow: 0 20px 54px #0008;
+  overflow: auto;
+  color-scheme: dark;
+}
+
+.panel-search-dialog::backdrop { background: rgb(4 7 14 / 66%); }
+
+.panel-search-content {
+  display: grid;
+  gap: 12px;
+  padding: clamp(14px, 4vw, 20px);
+}
+
+.panel-search-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.panel-search-heading h2 {
+  margin: 0;
+  font-size: 1.125rem;
+  line-height: 1.3;
+}
+
+.panel-search-content input[type="search"] {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid #596b87;
+  border-radius: var(--corner-9);
+  background: #0d1421;
+  color: #f1f5fc;
+  font-size: max(16px, 1rem);
+}
+
+.panel-search-content input::placeholder { color: #afbdd3; opacity: 1; }
+
+.panel-search-results {
+  display: grid;
+  gap: 4px;
+  max-block-size: min(22rem, 51dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  list-style: none;
+  margin: 0;
+  padding: 0 3px 2px;
+}
+
+.panel-search-results a {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 10px;
+  border-radius: var(--corner-8);
+  color: #e8effc;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+
+.panel-search-results a:is(:hover, :focus-visible) {
+  color: #fff;
+  background: #29364c;
+}
+
+.panel-section-search :is(button, input):focus-visible {
+  outline: 2px solid #ffa9b6;
+  outline-offset: 2px;
+}
+
+.panel-search-results a:focus-visible {
+  outline: 2px solid #ffa9b6;
+  outline-offset: -2px;
+}
+
+.panel-search-empty { margin: 0; color: #bbc8dc; }

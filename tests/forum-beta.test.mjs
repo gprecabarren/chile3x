@@ -59,7 +59,7 @@ test('all forum pages authenticate before querying; API authenticates before par
   assert.match(source('app/robots.ts'),/"\/foro"/);
 });
 test('help toggle hides both navigation variants and rejects direct URLs; portrait has license and bot identity',()=>{
-  assert.match(source('app/mi-cuenta/_components.tsx'),/helpEnabled && <AccountNavigationLink href="\/mi-cuenta\/ayuda"/);
+  assert.match(source('app/mi-cuenta/_components.tsx'),/href: "\/mi-cuenta\/ayuda"[^\n]+visible: helpEnabled/);
   assert.match(source('app/mi-cuenta/ayuda/page.tsx'),/account_help_enabled !== "enabled"\) notFound/);
   const help=source('app/help/HelpCenter.tsx'); assert.match(help,/BOT DE AYUDA DE CHILE3X/); assert.match(help,/CC BY-SA 2.5/); assert.doesNotMatch(help,/bot humorístico/i);
 });

@@ -1,16 +1,17 @@
 "use client";
-import { ActionButton } from "@/app/ActionButton";
+import { ActionAnchor, ActionButton } from "@/app/ActionButton";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import Link from "@/app/NavigationLink";
 import "./account-workspace.css";
-import { ActionIcon } from "@/app/ActionIcon";
+import { PanelToolbarTools } from "@/app/PanelToolbarTools";
+import type { PanelSearchEntry } from "@/app/PanelSectionSearch";
 import { useMobilePushAnchor } from "@/app/useMobilePushAnchor";
 
-export function AccountWorkspace({ brand, toolbarBrand, navigation, identity, children }: {
-  brand: ReactNode;
+export function AccountWorkspace({ overview, toolbarBrand, navigation, searchEntries, identity, children }: {
+  overview: ReactNode;
   toolbarBrand: ReactNode;
   navigation: ReactNode;
+  searchEntries: PanelSearchEntry[];
   identity: ReactNode;
   children: ReactNode;
 }) {
@@ -69,7 +70,7 @@ export function AccountWorkspace({ brand, toolbarBrand, navigation, identity, ch
   return <div className={`account-workspace${collapsed ? " is-desktop-collapsed" : ""}${mobileOpen ? " is-mobile-open" : ""}`}>
     {mobileOpen && <ActionButton className="account-sidebar-backdrop" aria-label="Cerrar menú de mi cuenta" type="button" onClick={() => setMobileOpen(false)} />}
     <aside className="account-sidebar" id="account-sidebar" ref={sidebar} role={mobileOpen ? "dialog" : undefined} aria-modal={mobileOpen || undefined} aria-label="Menú de mi cuenta" inert={collapsed && !mobileOpen || undefined} onClick={event => { if (event.target instanceof Element && event.target.closest("a[href]")) setMobileOpen(false); }}>
-      <div className="account-sidebar-head">{brand}<ActionButton className="account-drawer-close" type="button" ref={closeButton} aria-label="Cerrar menú de mi cuenta" onClick={() => setMobileOpen(false)}>×</ActionButton></div>
+      <div className="account-sidebar-head">{overview}<ActionButton className="account-drawer-close" type="button" ref={closeButton} aria-label="Cerrar menú de mi cuenta" onClick={() => setMobileOpen(false)}>×</ActionButton></div>
       <div className="account-sidebar-navigation">{navigation}</div>
       <footer className="account-sidebar-footer">{identity}</footer>
     </aside>
@@ -77,7 +78,9 @@ export function AccountWorkspace({ brand, toolbarBrand, navigation, identity, ch
       <header className="account-toolbar">
         <ActionButton className="account-desktop-toggle" type="button" aria-label={collapsed ? "Expandir menú de mi cuenta" : "Contraer menú de mi cuenta"} aria-expanded={!collapsed} aria-controls="account-sidebar" onClick={() => setCollapsed(value => !value)}>{hamburger}</ActionButton>
         <ActionButton className="account-mobile-toggle" type="button" ref={mobileToggle} aria-label="Abrir menú de mi cuenta" aria-expanded={mobileOpen} aria-controls="account-sidebar" onClick={() => setMobileOpen(true)}>{hamburger}</ActionButton>
-        <div className="account-toolbar-brand">{toolbarBrand}</div><Link className="button button-primary account-toolbar-stories" href="/mi-cuenta/historias">Subir historias</Link><Link className="account-view-site" href="/"><ActionIcon name="back" /><span>Volver al sitio web</span></Link>
+        <div className="account-toolbar-brand">{toolbarBrand}</div>
+        <ActionAnchor className="button button-primary account-toolbar-stories" href="/mi-cuenta/historias">Subir historias</ActionAnchor>
+        <PanelToolbarTools panel="account" entries={searchEntries} />
       </header>
       {children}
     </main>

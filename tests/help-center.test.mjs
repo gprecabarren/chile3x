@@ -85,7 +85,7 @@ test('help is private, read-only, locally ephemeral and uses configured support 
   assert.match(userPage, /getCurrentUser\(\)/); assert.match(userPage, /eq\(profiles.ownerId, user.id\)/);
   assert.match(adminPage, /getCurrentAdmin\(\)/); assert.match(adminPage, /adminHasCapability\(admin, capability\)/);
   for (const page of [userPage, adminPage]) { assert.match(page, /privatePageMetadata/); assert.match(page, /publicWhatsappContacts\(settings\)/); }
-  assert.match(navigation, /href="\/mi-cuenta\/ayuda"/); assert.match(adminNavigation, /href="\/admin\/ayuda"/);
+  assert.match(navigation, /href: "\/mi-cuenta\/ayuda", label: "Ayuda"/); assert.match(adminNavigation, /href: "\/admin\/ayuda", label: "Ayuda"/);
   assert.ok(sensitiveHelpQuery('mi correo es privado@example.invalid'));
   assert.ok(sensitiveHelpQuery('mi clave es super-secreta'));
   assert.ok(!sensitiveHelpQuery('como cambio mi contraseña'));

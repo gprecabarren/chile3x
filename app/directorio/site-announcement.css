@@ -1,0 +1,78 @@
+.site-announcement {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding-inline: clamp(10px, 2vw, 24px);
+  box-sizing: border-box;
+  background: #ad1b28;
+  color: #fff;
+  font-size: .8125rem;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.site-announcement-viewport {
+  flex: 1 1 auto;
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.site-announcement-track {
+  padding-block: 5px;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.site-announcement-measure {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: max-content;
+  visibility: hidden;
+  white-space: nowrap;
+}
+
+.site-announcement-track.is-moving {
+  --site-announcement-gap: 2.5rem;
+  display: flex;
+  gap: var(--site-announcement-gap);
+  width: max-content;
+  white-space: nowrap;
+  animation: site-announcement-roll linear infinite;
+}
+
+@keyframes site-announcement-roll {
+  to { transform: translateX(calc(-50% - var(--site-announcement-gap) / 2)); }
+}
+
+.site-announcement .site-announcement-motion {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  min-width: 28px;
+  min-height: 27px;
+  padding: 0;
+  border-color: transparent;
+  border-radius: var(--corner-4);
+  background: transparent;
+  color: #fff;
+  box-shadow: none;
+}
+
+.site-announcement .site-announcement-motion:hover { background: rgb(255 255 255 / .14); }
+.site-announcement .site-announcement-motion:focus-visible { outline: 2px solid #fff; outline-offset: -3px; }
+.site-announcement-pause { width: 8px; height: 10px; border-inline: 2px solid currentColor; }
+.site-announcement-play { border-block: 5px solid transparent; border-inline-start: 8px solid currentColor; }
+
+@media (prefers-reduced-motion: reduce) {
+  .site-announcement-track.is-moving {
+    display: block;
+    width: auto;
+    white-space: normal;
+    animation: none;
+  }
+  .site-announcement-copy,
+  .site-announcement .site-announcement-motion { display: none; }
+}

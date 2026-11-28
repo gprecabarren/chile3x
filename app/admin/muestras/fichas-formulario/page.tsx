@@ -1,6 +1,7 @@
 import { and, desc, eq, inArray, isNotNull, isNull, sql, type SQL } from "drizzle-orm";
 import { redirect } from "next/navigation";
 import { ActionAnchor, ActionButton } from "@/app/ActionButton";
+import { ActionIcon } from "@/app/ActionIcon";
 import { cityDirectory, regions } from "@/app/locations";
 import { getDb } from "@/db";
 import { privateSampleIntakes } from "@/db/schema";
@@ -33,6 +34,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
   const filters = readIntakeFilters(query);
   const focused = mobilePushReference(query.ficha);
   const { page, q, cities, status, from, to } = filters;
+  const filterQuery = intakeListHref(filters).slice(SAMPLE_INTAKES_ADMIN_PATH.length);
   const { id, displayName, city, accountEmail, createdAt, processedAt, sampleId } = privateSampleIntakes;
   const conditions: SQL[] = [];
   if (focused) conditions.push(eq(id, focused));
@@ -97,6 +99,9 @@ export default async function Page({ searchParams }: { searchParams: Promise<Rec
         </header>
         {row.accountEmail && <details className="sample-intake-email"><summary>Correo para la cuenta</summary><p>{row.accountEmail}</p></details>}
         <div className="sample-row-actions">
+          <ActionAnchor className="button button-outline" href={`${SAMPLE_INTAKES_ADMIN_PATH}/${encodeURIComponent(row.id)}${filterQuery}`}>
+            <ActionIcon name="eye" />Ver ficha
+          </ActionAnchor>
           {row.sampleId ? <ActionAnchor className="button button-outline" href={`/admin/muestras/${row.sampleId}`}>Abrir muestra</ActionAnchor>
             : !row.processedAt ? <ActionAnchor className="button button-primary" href={`/admin/muestras/nueva?ficha=${row.id}`}>Preparar muestra</ActionAnchor>
             : <p>La muestra vinculada fue eliminada.</p>}

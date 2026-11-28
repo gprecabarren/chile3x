@@ -22,7 +22,41 @@
   width: min(100%, 520px);
 }
 
-.intake-admin .intake-date-filters input { color-scheme: dark; }
+.intake-admin .intake-date-filters input[type="date"] {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  color-scheme: dark;
+}
+
+.intake-admin .intake-date-filters input::-webkit-date-and-time-value {
+  min-width: 0;
+  text-align: left;
+}
+
+.intake-detail-card dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px 24px;
+  margin: 16px 0 0;
+}
+
+.intake-detail-card dt {
+  color: var(--muted, #bac4d5);
+  font-size: var(--panel-secondary-size, 14px);
+}
+
+.intake-detail-card dd {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.intake-detail-wide {
+  grid-column: 1 / -1;
+}
 
 .intake-admin .sample-filters .admin-notice,
 .intake-admin .sample-row-actions p {

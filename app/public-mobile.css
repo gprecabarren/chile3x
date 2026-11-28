@@ -255,6 +255,13 @@
   :root body .admin-workspace .samples-admin-content .sample-filter-grid {
     gap:14px;
   }
+  :root body .admin-workspace .intake-admin .intake-date-filters {
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));
+  }
+  :root body .admin-workspace .intake-detail .admin-heading {
+    display:flex;
+    row-gap:14px;
+  }
   :root body .admin-workspace .samples-admin-content .sample-filters-heading {
     gap:8px;
   }

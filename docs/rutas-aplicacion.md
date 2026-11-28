@@ -18,6 +18,8 @@ Notificaciones móviles. `/mi-cuenta/avisos-moviles` y `/admin/avisos-moviles` o
 
 `GET /admin/avisos-moviles/abrir` y `GET /mi-cuenta/avisos-moviles/abrir` aceptan un tipo conocido y una referencia interna. Redirigen al registro accesible, a su sección si ya no existe o al acceso correspondiente conservando la ruta de retorno. En el historial, `/admin/actividad?evento=<id>` muestra el movimiento específico. Los enlaces anteriores del historial conservan el área y la acción cuando requieren iniciar sesión.
 
+`GET /admin/avisos-windows` permite administrar los avisos de Windows. `/api/admin/avisos-windows` lista equipos por cuenta (`GET`) y genera códigos, guarda preferencias o desvincula equipos (`POST`) con sesión administrativa. `POST /api/avisos-windows` vincula, consulta y confirma avisos, prueba y desconecta la app con su credencial de equipo. La credencial solo sirve para este canal. Los clics vuelven al resolver administrativo de notificaciones.
+
 Carga múltiple (30 de octubre): sin rutas nuevas. Los selectores y el arrastre alimentan la misma selección validada; el envío requiere confirmar cada sección, también en la biblioteca exclusiva (`/api/mi-cuenta/contenido/medios`). El listado administrativo abre `/muestra/:handle` en otra pestaña con el acceso existente, sin crear otro enlace privado.
 
 Moderación de medios (29 de octubre): los POST existentes de `/api/admin/media/[mediaId]` y `/api/admin/profiles/[profileId]/media/aprobar-todos` aceptan el retorno seguro a los editores del anuncio, distinguen navegación nativa de respuesta JSON y mantienen revisión, autorización y auditoría. No se añaden rutas ni migraciones.

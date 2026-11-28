@@ -1,0 +1,38 @@
+.windows-push-card {
+  min-width: 0;
+  padding: clamp(16px, 4vw, 24px);
+  border: 1px solid var(--glass-border, #354157);
+  border-radius: var(--corner-16);
+  background: var(--glass-surface, #111722);
+}
+
+.windows-push-code {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: end;
+  margin-block: 16px;
+}
+
+.windows-push-code label,
+.windows-push-device {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+  max-width: 24rem;
+}
+
+.windows-push-code label { flex: 0 1 19rem; }
+.windows-push-device { margin-top: 16px; }
+
+.windows-push-code input,
+.windows-push-device select {
+  width: 100%;
+  min-height: 44px;
+  min-width: 0;
+}
+
+.windows-push-card :is(input,select):focus-visible {
+  outline: 2px solid #ff9ba8;
+  outline-offset: 3px;
+}

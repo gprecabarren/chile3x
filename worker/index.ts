@@ -19,6 +19,7 @@ import { VISUAL_THEME_HEADER } from "../lib/site-theme-policy";
 import { adminMutationResponse } from "./admin-mutation-response";
 import { isSamplePath,PRIVATE_SAMPLE_HEADER,PRIVATE_SAMPLES_ENABLED } from "../lib/private-sample-policy";
 import { deliverMobilePush, purgeExpiredMobilePush } from "./mobile-push";
+import { purgeExpiredWindowsPush } from "../lib/admin-windows-push";
 import { mobilePushRedirect, preserveAuditNoticeAfterSignIn, resolveLegacyMobilePush } from "../lib/mobile-push-destination";
 
 const availableCitySlugs = new Set(cityDirectory.map(city => city.citySlug));
@@ -185,6 +186,7 @@ const worker = {
     ctx.waitUntil(deliverMobilePush(env).catch(() => console.error("Mobile push delivery could not be processed.")));
     if (new Date(controller.scheduledTime).getUTCMinutes() === 0) {
       ctx.waitUntil(purgeExpiredMobilePush(env).catch(() => console.error("Mobile push cleanup could not be processed.")));
+      ctx.waitUntil(purgeExpiredWindowsPush(env.DB).catch(() => console.error("Windows push cleanup could not be processed.")));
     }
     await handleAgencyMailScheduled(env).catch(()=>console.error("Agency mail processing failed; pending jobs retained."));
     await handleModerationMailScheduled(env).catch(() => console.error("Moderation mail processing failed; next cycle will inspect pending jobs."));

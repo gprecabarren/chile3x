@@ -96,11 +96,14 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   }
 
   if (intent === "sessions") {
-    if (grant.userId) await db.delete(authSessions).where(eq(authSessions.userId, grant.userId));
+    if (grant.userId) await db.$client.batch([
+      db.$client.prepare("DELETE FROM auth_sessions WHERE user_id=?").bind(grant.userId),
+      db.$client.prepare("DELETE FROM mobile_push_devices WHERE user_id=? AND endpoint GLOB 'windows:*'").bind(grant.userId),
+    ]);
     await recordAdminAudit(admin, {
       category: "access", action: "admin.sessions_revoke", entityType: "admin", entityId: grant.id,
       entityLabel: `@${grant.githubLogin}`, summary: `Cerró todas las sesiones administrativas de @${grant.githubLogin}.`,
-      metadata: { hadLinkedAccount: Boolean(grant.userId) },
+      metadata: { hadLinkedAccount: Boolean(grant.userId), windowsDevicesRevoked: Boolean(grant.userId) },
     });
     return destination(request, "sessions_revoked");
   }

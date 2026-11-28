@@ -2,6 +2,7 @@
 import { AuthTurnstile } from "@/app/AuthTurnstile";
 import { ActionButton } from "@/app/ActionButton";
 import { PortalContactIcon } from "@/app/PortalContactIcon";
+import { CHILEAN_ID_UPLOAD_GUIDANCE } from "@/lib/identity-document-copy";
 import { incompatibleProfileTags,profileTagsForGender,PROFILE_TAG_COMBINATION_MESSAGE } from "@/lib/profile-tag-policy";
 import { SAMPLE_PROVENANCES, SAMPLE_PROVENANCE_LABELS, SAMPLE_INTAKE_ACTION } from "@/lib/private-sample-policy";
 
@@ -670,7 +671,7 @@ export function ProfileForm({ action, submitLabel, initial, travelToday, allowEs
       {!sampleIntake && <section className="profile-media-notice" aria-label="Estado de carga de fotos y videos">
         <strong>Galería y videos</strong>
         {privateSample&&<p>Guarda la muestra para cargar sus fotos y videos. Quedarán privados, separados de los anuncios reales. Compartir el enlace no publica la ficha.</p>}
-        {!privateSample && <p>{adminEdit ? "Este formulario guarda los datos del anuncio sin cambiar su estado de publicación o verificación. Los medios y documentos se gestionan por separado desde los accesos de esta página." : initial ? "Las fotos y videos se envían desde su sección al inicio y no necesitan este guardado. Este formulario guarda únicamente los datos del anuncio; cambiar información relevante vuelve a revisión." : adminAssisted ? "Al crear el anuncio pasarás directamente a la carga de la foto principal, hasta 10 fotos y hasta 3 videos. El material que subas como administrador se aprobará al instante; el anuncio se publica desde moderación." : <>Guarda y envía el anuncio a revisión. Luego encontrarás al inicio la carga de fotos y videos; puedes adjuntarlos sin esperar la aprobación del anuncio. Cada imagen puede pesar hasta 10 MB y los archivos se revisan por separado.{type === "escort" && " También podrás adjuntar tu carnet o examen médico privado (JPG, PNG, WebP o PDF de hasta 15 MB)."}</>}</p>}
+        {!privateSample && <p>{adminEdit ? "Este formulario guarda los datos del anuncio sin cambiar su estado de publicación o verificación. Los medios y documentos se gestionan por separado desde los accesos de esta página." : initial ? "Las fotos y videos se envían desde su sección al inicio y no necesitan este guardado. Este formulario guarda únicamente los datos del anuncio; cambiar información relevante vuelve a revisión." : adminAssisted ? "Al crear el anuncio pasarás directamente a la carga de la foto principal, hasta 10 fotos y hasta 3 videos. El material que subas como administrador se aprobará al instante; el anuncio se publica desde moderación." : <>Guarda y envía el anuncio a revisión. Luego encontrarás al inicio la carga de fotos y videos; puedes adjuntarlos sin esperar la aprobación del anuncio. Cada imagen puede pesar hasta 10 MB y los archivos se revisan por separado.{type === "escort" && ` También podrás adjuntar tu carnet o examen médico privado (JPG, PNG, WebP o PDF de hasta 15 MB). ${CHILEAN_ID_UPLOAD_GUIDANCE}`}</>}</p>}
       </section>}
       {sampleIntake && <section className="profile-form-section sample-intake-submit">
         <div className="profile-form-section-heading"><p>05 · ENVÍO PRIVADO</p><h2>Revisa y envía tu ficha</h2></div>

@@ -18,6 +18,8 @@ La migración [0076_mobile_push_event_details.sql](../drizzle/0076_mobile_push_e
 
 La migración [0077_mobile_push_destinations.sql](../drizzle/0077_mobile_push_destinations.sql) amplía `context` con el ID interno de auditoría, reporte, comentario, ficha, aviso de foro u otro registro correspondiente. La estructura de tablas y las suscripciones permanecen compatibles. El enlace se resuelve desde el registro vigente aplicando los permisos de la sesión al abrirlo.
 
+[0078_admin_windows_push.sql](../drizzle/0078_admin_windows_push.sql) agrega `admin_windows_pairings` para códigos de un solo uso, guardados por hash y ligados a la sesión de GitHub que los generó. Windows reutiliza `mobile_push_devices` y `mobile_push_pending` con el prefijo de endpoint reservado `windows:`. El cron de Web Push excluye ese transporte; la app confirma por revisión. Las revocaciones administrativas eliminan los equipos y códigos asociados.
+
 ### account_apple_identities
 
 Exportación: `accountAppleIdentities` en [schema.ts](../db/schema.ts).

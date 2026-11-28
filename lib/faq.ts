@@ -1,9 +1,12 @@
 import { getSiteSettings } from "@/lib/site-settings";
+import { CHILEAN_ID_UPLOAD_GUIDANCE } from "@/lib/identity-document-copy";
 
 export type FaqEntry = {
   question: string;
   answer: string;
 };
+
+const verificationDocumentsQuestion = "¿Chile3X guarda documentos de identidad o certificados médicos?";
 
 export const defaultFaqEntries: FaqEntry[] = [
   { question: "¿Qué es Chile3X?", answer: "Chile3X es un directorio para personas adultas. Facilita encontrar perfiles, agencias y arriendos publicados; cualquier conversación o acuerdo se realiza directamente entre las personas involucradas." },
@@ -11,7 +14,7 @@ export const defaultFaqEntries: FaqEntry[] = [
   { question: "¿Cómo se publica un perfil?", answer: "Crea una cuenta, completa el aviso y envíalo a revisión. El equipo decide si corresponde publicarlo, pedir cambios o rechazarlo. Por ahora las publicaciones iniciales se gestionan manualmente." },
   { question: "¿Por qué mi perfil o foto no se ve todavía?", answer: "Los perfiles y cada medio nuevo pasan por moderación. Mientras están en revisión permanecen privados; no se muestran en buscadores ni en el directorio público." },
   { question: "¿Cómo funcionan favoritos, likes y reseñas?", answer: "Necesitas una cuenta para guardar favoritos o reaccionar. Las reseñas se moderan antes de publicarse para reducir spam, suplantaciones y contenido que incumpla las reglas." },
-  { question: "¿Chile3X guarda documentos de identidad o certificados médicos?", answer: "Solo si una escort decide adjuntarlos de forma opcional para revisión. Se almacenan de forma privada, no se muestran en el perfil ni se indexan, y solo la persona dueña o administradores autorizados pueden acceder a ellos." },
+  { question: verificationDocumentsQuestion, answer: "Estos archivos son opcionales y se almacenan de forma privada para revisión. Permanecen fuera del perfil público y de los buscadores. Pueden consultarlos la titular, la agencia con autorización específica para documentos y la administración autorizada." },
   { question: "¿Chile3X cobra o interviene en los acuerdos?", answer: "No interviene en pagos, citas ni acuerdos entre visitantes y anunciantes. Cualquier plan de publicación se coordina de forma directa con el equipo del portal." },
   { question: "¿Puedo recuperar o cambiar mi contraseña?", answer: "Sí. Usa “Olvidé mi clave” para recibir un enlace de restablecimiento en el correo de tu cuenta. Por seguridad, el enlace es temporal y solo puede utilizarse una vez. Si no lo encuentras, revisa Spam o contacta al soporte oficial." },
   { question: "¿Qué tipos de anuncios y categorías puedo crear?", answer: "Una cuenta puede crear avisos Escort, Agencia o Arriendo. El tipo se define al crear el anuncio; para cambiarlo debes crear otro. Los avisos Escort pueden elegir VIP (máxima visibilidad), Premium (visibilidad intermedia) o Bronze (visibilidad estándar). Estas categorías no califican a las personas ni garantizan servicios o experiencias. Durante el lanzamiento las tres son gratuitas." },
@@ -53,5 +56,11 @@ export function readFaqEntries(value: string | undefined | null): FaqEntry[] {
 }
 
 export async function getFaqEntries() {
-  return readFaqEntries((await getSiteSettings()).faq_entries);
+  const entries = readFaqEntries((await getSiteSettings()).faq_entries);
+  if (!entries.some(({ question }) => question === verificationDocumentsQuestion)) {
+    return [...entries, { question: "¿Puedo tapar el número de documento en la foto de mi carnet?", answer: CHILEAN_ID_UPLOAD_GUIDANCE }];
+  }
+  return entries.map(entry => entry.question === verificationDocumentsQuestion && !entry.answer.includes(CHILEAN_ID_UPLOAD_GUIDANCE)
+    ? { ...entry, answer: `${entry.answer} ${CHILEAN_ID_UPLOAD_GUIDANCE}` }
+    : entry);
 }

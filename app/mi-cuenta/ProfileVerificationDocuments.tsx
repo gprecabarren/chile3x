@@ -2,6 +2,7 @@
 import { ActionButton } from "@/app/ActionButton";
 
 import { useRef, useState } from "react";
+import { CHILEAN_ID_UPLOAD_GUIDANCE } from "@/lib/identity-document-copy";
 import { readUploadResponse } from "@/lib/upload-response";
 
 type DocumentKind = "identity" | "medical";
@@ -193,8 +194,9 @@ export function ProfileVerificationDocuments({
           const file = selected[kind];
           return (
             <div className="private-document-card" key={kind}>
-              <strong>{labels[kind].title}</strong>
-              <small>{labels[kind].description}</small>
+              <strong id={`${kind}-document-label`}>{labels[kind].title}</strong>
+              <small id={`${kind}-document-description`}>{labels[kind].description}</small>
+              {kind === "identity" && <p id="chilean-id-upload-guidance">{CHILEAN_ID_UPLOAD_GUIDANCE}</p>}
               {document && (
                 <p>
                   <a href={`/api/perfiles/${profileId}/documentos/${kind}`}>
@@ -208,6 +210,8 @@ export function ProfileVerificationDocuments({
                 type="file"
                 accept="image/jpeg,image/png,image/webp,application/pdf"
                 capture="environment"
+                aria-labelledby={`${kind}-document-label`}
+                aria-describedby={`${kind}-document-description${kind === "identity" ? " chilean-id-upload-guidance" : ""}`}
                 onChange={(event) => {
                   const next = event.currentTarget.files?.[0];
                   setSelected((current) => ({ ...current, [kind]: next }));

@@ -1,0 +1,1 @@
+export const CHILEAN_ID_UPLOAD_GUIDANCE = "Si adjuntas una foto de una cédula de identidad chilena, puedes tapar el número de documento (número de serie) antes de subirla. Deja legible el RUN para la revisión.";

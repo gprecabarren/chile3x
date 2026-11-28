@@ -5,7 +5,7 @@ import type { MobilePushContext, MobilePushDetail } from "../lib/mobile-push-cop
 import { isAdminAccessLevel } from "../lib/admin-permissions";
 
 type PushEnv = Pick<Env, "DB" | "X_SETTINGS_ENCRYPTION_KEY">;
-type PushJob = { device_id: string; kind: string; revision: string };
+export type PushJob = { device_id: string; kind: string; revision: string };
 export type PushDevice = { id: string; endpoint: string; public_key: string; auth_secret: string };
 type DeliveryDevice = PushDevice & PushJob & {
   role: string;
@@ -51,19 +51,9 @@ export async function sendMobilePush(db: D1Database, keys: NonNullable<Awaited<R
   return status < 400 || status >= 500 || [401, 403, 429].includes(status) ? "retry" : "rejected";
 }
 
-export async function deliverMobilePush(env: PushEnv) {
-  const keys = await mobilePushKeys(env.X_SETTINGS_ENCRYPTION_KEY);
-  if (!keys) return;
-  // Refer to the new schema in the atomic claim so a worker deployed while
-  // the migration is still running cannot lease jobs it is unable to read.
-  const jobs = await env.DB.prepare(`UPDATE mobile_push_pending SET available_at=unixepoch()+240, attempts=attempts+1
-    WHERE rowid IN (SELECT rowid FROM mobile_push_pending WHERE available_at<=unixepoch() ORDER BY available_at,rowid LIMIT 12)
-    RETURNING device_id,kind,revision,quantity`).all<PushJob>();
-  for (let start = 0; start < jobs.results.length; start += 4) {
-    const batch = jobs.results.slice(start, start + 4);
-    // Recheck the current permissions and target as close to delivery as
-    // possible. A queued alert never confers access to a transferred listing.
-    const devices = await env.DB.prepare(`SELECT d.id,d.endpoint,d.public_key,d.auth_secret,d.audit_enabled,d.enabled_kinds,u.role,a.access_level,
+export async function readPushDeliveries(db: D1Database, jobs: PushJob[], ttl: number) {
+  // Recheck the current permissions and the target for both transports.
+  const devices = await db.prepare(`SELECT d.id,d.endpoint,d.public_key,d.auth_secret,d.audit_enabled,d.enabled_kinds,u.role,a.access_level,
         p.device_id,p.kind,p.revision,p.context,p.quantity,target.handle AS profile_handle,account.username AS account_handle
       FROM json_each(?) claim
       JOIN mobile_push_pending p ON p.device_id=claim.value->>0 AND p.kind=claim.value->>1 AND p.revision=claim.value->>2
@@ -90,30 +80,49 @@ export async function deliverMobilePush(env: PushEnv) {
         AND (p.context->>'conversation' IS NULL OR ((chat.owner_user_id=u.id OR chat.visitor_user_id=u.id)
           AND NOT EXISTS (SELECT 1 FROM message_conversation_preferences pref WHERE pref.conversation_id=chat.id
             AND (pref.blocked_at IS NOT NULL OR (pref.user_id=u.id AND pref.is_muted=1)))))
-      `).bind(JSON.stringify(batch.map(job => [job.device_id, job.kind, job.revision])), DEVICE_MAX_AGE, DELIVERY_TTL)
-      .all<DeliveryDevice>();
-    const byRevision = new Map(devices.results.map(device => [device.revision, device]));
+      `).bind(JSON.stringify(jobs.map(job => [job.device_id, job.kind, job.revision])), DEVICE_MAX_AGE, ttl)
+    .all<DeliveryDevice>();
+  return new Map(devices.results.map(device => [device.revision, device]));
+}
+
+export function allowedPushDetail(job: PushJob, device: DeliveryDevice | undefined) {
+  const accessLevel = isAdminAccessLevel(device?.access_level) ? device.access_level : null;
+  if (!device || !Object.hasOwn(MOBILE_PUSH_MESSAGES, job.kind)
+    || !canDeliverMobilePush(job.kind, { role: device.role, accessLevel }, device)) return null;
+  const detail: MobilePushDetail | undefined = device.context ? {
+    context: JSON.parse(device.context) as MobilePushContext,
+    quantity: device.quantity,
+    profileHandle: device.profile_handle,
+    accountHandle: device.account_handle,
+  } : undefined;
+  return { device, detail };
+}
+
+export async function deletePushJobs(db: D1Database, jobs: PushJob[]) {
+  if (!jobs.length) return;
+  await db.prepare(`DELETE FROM mobile_push_pending WHERE (device_id,kind,revision) IN
+    (SELECT value->>0,value->>1,value->>2 FROM json_each(?))`)
+    .bind(JSON.stringify(jobs.map(job => [job.device_id, job.kind, job.revision]))).run();
+}
+
+export async function deliverMobilePush(env: PushEnv) {
+  const keys = await mobilePushKeys(env.X_SETTINGS_ENCRYPTION_KEY);
+  if (!keys) return;
+  // Windows jobs remain available for the paired app to fetch and acknowledge.
+  const jobs = await env.DB.prepare(`UPDATE mobile_push_pending SET available_at=unixepoch()+240, attempts=attempts+1
+    WHERE rowid IN (SELECT p.rowid FROM mobile_push_pending p JOIN mobile_push_devices d ON d.id=p.device_id
+      WHERE p.available_at<=unixepoch() AND d.endpoint NOT GLOB 'windows:*' ORDER BY p.available_at,p.rowid LIMIT 12)
+    RETURNING device_id,kind,revision,quantity`).all<PushJob>();
+  for (let start = 0; start < jobs.results.length; start += 4) {
+    const batch = jobs.results.slice(start, start + 4);
+    const byRevision = await readPushDeliveries(env.DB, batch, DELIVERY_TTL);
     const done = await Promise.all(batch.map(async job => {
-      const device = byRevision.get(job.revision);
-      const accessLevel = isAdminAccessLevel(device?.access_level) ? device.access_level : null;
-      if (!device || !Object.hasOwn(MOBILE_PUSH_MESSAGES, job.kind)
-        || !canDeliverMobilePush(job.kind, { role: device.role, accessLevel }, device)) {
-        return [job.device_id, job.kind, job.revision];
-      }
-      const detail: MobilePushDetail | undefined = device.context ? {
-        context: JSON.parse(device.context) as MobilePushContext,
-        quantity: device.quantity,
-        profileHandle: device.profile_handle,
-        accountHandle: device.account_handle,
-      } : undefined;
-      const result = await sendMobilePush(env.DB, keys, device, job.kind, detail, job.revision);
-      return result === "retry" ? null : [job.device_id, job.kind, job.revision];
+      const delivery = allowedPushDetail(job, byRevision.get(job.revision));
+      if (!delivery) return job;
+      const result = await sendMobilePush(env.DB, keys, delivery.device, job.kind, delivery.detail, job.revision);
+      return result === "retry" ? null : job;
     }));
-    const completed = done.filter(entry => entry !== null);
-    if (completed.length) {
-      await env.DB.prepare(`DELETE FROM mobile_push_pending WHERE (device_id,kind,revision) IN
-        (SELECT value->>0,value->>1,value->>2 FROM json_each(?))`).bind(JSON.stringify(completed)).run();
-    }
+    await deletePushJobs(env.DB, done.filter(entry => entry !== null));
   }
 }
 

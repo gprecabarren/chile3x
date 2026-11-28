@@ -3,6 +3,7 @@ import { ActionButton } from "@/app/ActionButton";
 
 import { useState } from "react";
 import { AnalyticsEvent } from "@/app/AnalyticsEvent";
+import { CHILEAN_ID_UPLOAD_GUIDANCE } from "@/lib/identity-document-copy";
 
 export function ProfileSubmissionConfirmation({ profileId, profileType }: { profileId: string; profileType: "escort" | "agency" | "rental" }) {
   const [open, setOpen] = useState(true);
@@ -24,7 +25,7 @@ export function ProfileSubmissionConfirmation({ profileId, profileType }: { prof
       <div className="profile-submission-next-steps">
         <strong>Mientras tanto puedes completar:</strong>
         <ul>
-          {profileType === "escort" && <li>Carnet o examen médico privado, si deseas adjuntarlos.</li>}
+          {profileType === "escort" && <li>Carnet o examen médico privado, si deseas adjuntarlos. {CHILEAN_ID_UPLOAD_GUIDANCE}</li>}
           <li>Foto de perfil y galería pública de fotos o videos.</li>
           <li>Galería privada para personas que autorices.</li>
         </ul>

@@ -7,6 +7,7 @@ import { drizzle } from 'drizzle-orm/d1';
 import * as schema from '../db/schema.ts';
 import { RETENTION_ENFORCE_AT, verificationRetentionExpiresAt } from '../lib/data-retention-policy.ts';
 import { newestStories, storyUploadLabel } from '../lib/story-order.ts';
+import { CHILEAN_ID_UPLOAD_GUIDANCE } from '../lib/identity-document-copy.ts';
 
 const url=path=>new URL('../'+path,import.meta.url).href;
 const stub='data:text/javascript,'+encodeURIComponent('export const getDb=async()=>globalThis.__helpDb;');
@@ -18,7 +19,7 @@ async function moduleUrl(path,resolve) {
 const retention=await import(await moduleUrl('worker/data-retention.ts',()=>url('lib/data-retention-policy.ts')));
 const policyUrl=await moduleUrl('lib/help-guide-policy.ts',()=>url('lib/admin-permissions.ts'));
 const policy=await import(policyUrl);
-const help=await import(await moduleUrl('lib/help-guides.ts',name=>name==='drizzle-orm'?import.meta.resolve(name):name==='@/db/schema'?url('db/schema.ts'):name==='@/lib/help-guide-policy'?policyUrl:stub));
+const help=await import(await moduleUrl('lib/help-guides.ts',name=>name==='drizzle-orm'?import.meta.resolve(name):name==='@/db/schema'?url('db/schema.ts'):name==='@/lib/help-guide-policy'?policyUrl:name==='@/lib/identity-document-copy'?url('lib/identity-document-copy.ts'):stub));
 const account=await import(await moduleUrl('lib/account-data.ts',()=> 'data:text/javascript,export const isValidAccountLocation=()=>true,normalizeAccountCity=x=>x;'));
 
 function binding(db, beforeBatch=()=>{}) {
@@ -116,6 +117,20 @@ test('persisted help filters private, draft, tester and malformed guides before 
   assert.deepEqual((await help.getStoredHelpTopics('account',{tester:true})).map(x=>x.id),['public','tester']);
   assert.deepEqual((await help.getStoredHelpTopics('admin',{capabilities:['settings.manage']})).map(x=>x.id),['leak','private']);
   assert.equal(policy.validHelpDestination('/admin','account'),false);assert.equal(policy.validHelpDestination('/mi-cuenta/../admin','account'),false);
+ }finally{db.close();delete globalThis.__helpDb;}
+});
+test('persisted document guides include the shared Chilean ID advice without rewriting their steps',async()=>{
+ const db=new DatabaseSync(':memory:');try{
+  db.exec(await readFile(new URL('../drizzle/0045_help_and_session_isolation.sql',import.meta.url),'utf8').then(s=>s.slice(0,s.indexOf('ALTER TABLE'))));
+  const customSteps=['Instrucciones personalizadas','Lee la advertencia de privacidad.'];
+  const insert=db.prepare("INSERT INTO help_guides(id,audience,category,title,summary,aliases,steps,link_href,link_label,capability,is_published) VALUES(?,?, 'QA',?,'Resumen','[]',?,?,'Abrir',?,1)");
+  insert.run('documents','account','Documentos',JSON.stringify(customSteps),'/mi-cuenta',null);
+  insert.run('admin-documents','admin','Documentos administrativos',JSON.stringify([...customSteps,CHILEAN_ID_UPLOAD_GUIDANCE]),'/admin','private.view');
+  globalThis.__helpDb=drizzle(binding(db),{schema});
+  assert.deepEqual((await help.getStoredHelpTopics('account')).map(topic=>topic.steps),[[customSteps[0],CHILEAN_ID_UPLOAD_GUIDANCE,customSteps[1]]]);
+  assert.deepEqual(await help.getStoredHelpTopics('admin'),[]);
+  assert.deepEqual((await help.getStoredHelpTopics('admin',{capabilities:['private.view']})).map(topic=>topic.steps),[[...customSteps,CHILEAN_ID_UPLOAD_GUIDANCE]]);
+  assert.equal(db.prepare("SELECT steps FROM help_guides WHERE id='documents'").get().steps,JSON.stringify(customSteps));
  }finally{db.close();delete globalThis.__helpDb;}
 });
 test('DOB cutoff follows the Chilean calendar; stories display exact Chile time and newest first',()=>{

@@ -1,9 +1,8 @@
 .mobile-push-settings { display: grid; gap: 18px; min-width: 0; }
 .mobile-push-settings h2 { margin: 0 0 12px; font-size: clamp(23px, 3vw, 30px); }
-.mobile-push-settings :is(p, ol) { max-width: 70ch; color: #bdc9da; line-height: 1.65; }
+.mobile-push-settings p { max-width: 70ch; color: #bdc9da; line-height: 1.65; }
 .mobile-push-settings p { margin: 9px 0; }
-.mobile-push-settings ol { margin: 14px 0 0; padding-inline-start: 22px; }
-.mobile-push-settings li + li { margin-top: 9px; }
+.mobile-push-device-status strong { color: #edf4fd; }
 .mobile-push-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
 .mobile-push-settings .button { min-height: 44px; max-width: 100%; white-space: normal; text-align: center; }
 .mobile-push-sections { display: grid; gap: 8px; margin-block: 16px; }
@@ -21,6 +20,7 @@
   cursor: pointer;
 }
 .mobile-push-category > summary::-webkit-details-marker { display: none; }
+.mobile-push-settings :is(summary, input[type="checkbox"]):focus-visible { outline: 2px solid #ff9ba8; outline-offset: 3px; }
 .mobile-push-count { display: inline-flex; align-items: center; gap: 9px; color: #bdc9da; font-size: .82rem; white-space: nowrap; }
 .mobile-push-count::after {
   display: inline-block;

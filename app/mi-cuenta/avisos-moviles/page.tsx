@@ -10,7 +10,7 @@ export default async function Page() {
   const user = await getCurrentUser();
   if (!user) redirect("/ingresar?return_to=/mi-cuenta/avisos-moviles");
   return <AccountShell user={user}><div className="account-content">
-    <AccountHeading eyebrow="MI CUENTA" title="Notificaciones móviles" description="Instala la aplicación y activa los avisos que quieres recibir en este dispositivo." backHref="/mi-cuenta" />
+    <AccountHeading eyebrow="MI CUENTA" title="Notificaciones" description="Elige qué avisos de tu cuenta quieres recibir en el navegador o en la app web." backHref="/mi-cuenta" />
     <MobilePushSettings />
   </div></AccountShell>;
 }

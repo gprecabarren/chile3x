@@ -9,7 +9,7 @@ import { runInNewContext } from "node:vm";
 
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
-    if (/^\.\.?\/(?:lib\/)?(?:mobile-push-[\w-]+|admin-permissions|admin-audit-(?:actions|categories)|brand-icon-paths)$/.test(specifier)) specifier += ".ts";
+    if (/^\.\.?\/(?:lib\/|worker\/)?(?:mobile-push(?:-[\w-]+)?|admin-windows-push|admin-permissions|admin-audit-(?:actions|categories)|brand-icon-paths)$/.test(specifier)) specifier += ".ts";
     return nextResolve(specifier, context);
   },
 });
@@ -17,6 +17,7 @@ const { mobilePushPayload, MOBILE_PUSH_MESSAGES, readMobilePushSubscription } = 
 const { readMobilePushLink, resolveLegacyMobilePush } = await import("../lib/mobile-push-destination.ts");
 const { mobilePushKeys } = await import("../lib/mobile-push-keys.ts");
 const { deliverMobilePush } = await import("../worker/mobile-push.ts");
+const { confirmWindowsPairing, pollWindowsPush, readWindowsPairing, windowsPushDevice } = await import("../lib/admin-windows-push.ts");
 const { canDeliverMobilePush, effectiveMobilePushPreferences, mobilePushSections, readMobilePushPreferences } = await import("../lib/mobile-push-options.ts");
 hooks.deregister();
 
@@ -61,6 +62,18 @@ function fixture({ beforeEventDetails = false } = {}) {
 
 function d1Binding(db) {
   return {
+    async batch(statements) {
+      db.exec("BEGIN");
+      try {
+        const results = [];
+        for (const statement of statements) results.push(await statement.all());
+        db.exec("COMMIT");
+        return results;
+      } catch (error) {
+        db.exec("ROLLBACK");
+        throw error;
+      }
+    },
     prepare(query) {
       const statement = db.prepare(query);
       const bind = (...args) => ({
@@ -72,6 +85,50 @@ function d1Binding(db) {
     },
   };
 }
+
+test("Windows pairing is one-time, keeps Web Push separate and checks access at delivery", async t => {
+  const db = fixture();
+  const d1 = d1Binding(db);
+  const windowId = "window-test-device";
+  const digest = "windows:test-device";
+  const code = "test-code-hash";
+  const canRead = async () => true;
+  try {
+    db.exec("INSERT INTO auth_sessions(id,user_id,token_hash,browser_key_hash,auth_method,expires_at) VALUES ('pair-session','test_moderator','local','windows-pair-browser','github',datetime('now','+1 hour'))");
+    db.prepare("INSERT INTO admin_windows_pairings(user_id,session_id,code_hash,expires_at) VALUES ('test_moderator','pair-session',?,unixepoch()+300)").run(code);
+    assert.equal(await windowsPushDevice(d1,digest),null);
+    const gate = await readWindowsPairing(d1,code,digest,windowId);
+    assert.ok(gate);
+    assert.equal(await confirmWindowsPairing(d1,gate),true);
+    assert.equal(await confirmWindowsPairing(d1,{ ...gate, deviceId: "retry-with-new-id" }),true);
+    assert.equal(await confirmWindowsPairing(d1,{ ...gate, tokenHash: "windows:another-device", deviceId: "another-device" }),false);
+    assert.equal((await windowsPushDevice(d1,digest)).id,windowId);
+    db.exec("INSERT INTO users(id,email,username,creation_source) VALUES ('windows-registration','windows@example.invalid','windows-signup','self')");
+    const deliveries = [];
+    t.mock.method(globalThis,"fetch",async url => {
+      deliveries.push(new URL(url).host);
+      return new Response(null,{ status: 201 });
+    });
+    await deliverMobilePush({ DB: d1, X_SETTINGS_ENCRYPTION_KEY: secret });
+    assert.deepEqual(deliveries,["fcm.googleapis.com"]);
+    assert.equal(db.prepare("SELECT attempts FROM mobile_push_pending WHERE device_id=?").get(windowId).attempts,0);
+    assert.equal(await pollWindowsPush(d1,windowId,[],async () => false),null);
+    const [received] = await pollWindowsPush(d1,windowId,[],canRead);
+    assert.match(received.path,/^\/admin\/avisos-moviles\/abrir\?tipo=registration&id=windows-registration$/);
+    assert.match(received.body,/@windows-signup/);
+    assert.doesNotMatch(received.body,/@example.invalid/);
+    assert.deepEqual(await pollWindowsPush(d1,windowId,[],canRead),[received]);
+    assert.deepEqual(await pollWindowsPush(d1,windowId,[received.id],canRead),[]);
+    db.exec("INSERT INTO mobile_push_pending(device_id,kind) VALUES ('window-test-device','media_pending')");
+    db.exec("UPDATE admin_github_access SET access_level='editor' WHERE id='test_moderator'");
+    assert.deepEqual(await pollWindowsPush(d1,windowId,[],canRead),[]);
+    db.exec("UPDATE admin_github_access SET is_active=0 WHERE id='test_moderator'");
+    assert.equal(await windowsPushDevice(d1,digest),null);
+    db.exec("UPDATE admin_github_access SET is_active=1 WHERE id='test_moderator'");
+    assert.equal(await windowsPushDevice(d1,digest),null);
+    assert.equal(await readWindowsPairing(d1,code,digest,windowId),null);
+  } finally { db.close(); }
+});
 
 test("events queue only for the intended subscribers and cover opted-in audit", () => {
   const db = fixture();

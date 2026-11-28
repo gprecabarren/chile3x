@@ -51,6 +51,10 @@ En iOS/iPadOS a partir de 18.4 se usa Web Push declarativo cuando está disponib
 
 `lib/mobile-push-destination.ts` genera la entrada común para ambas plataformas. `lib/mobile-push-navigation.ts` consulta el registro actual y aplica los permisos de la persona que abre el aviso. Los dos paneles validan el tipo de sesión y conservan el destino durante el inicio de sesión. Las instalaciones con el service worker anterior siguen entrando por `/admin/actividad` o `/mi-cuenta` y su parámetro `aviso_movil` deriva a la misma resolución.
 
+Chrome de escritorio y Android pueden activar Web Push desde el navegador. En iOS/iPadOS se usa la instalación desde la pantalla de inicio. Las preferencias y permisos se aplican al navegador o app web que se configuró en cada cuenta.
+
+`/admin/avisos-windows` ofrece una app de bandeja de Windows y preferencias por equipo para administración. Un código de cinco minutos se vincula a una sesión activa de GitHub y autoriza un solo equipo. El equipo conserva su credencial con DPAPI y consulta cada minuto mientras la app está ejecutándose. Usa el catálogo, el texto específico, la cola y los enlaces autenticados del canal web. Los avisos se reintentan hasta que la app confirma su recepción, con un máximo de 24 horas en la cola. El navegador se abre al consultar el registro. Desvincular el equipo, cerrar todas las sesiones desde Administradores o revocar el acceso elimina la suscripción de Windows. La app puede iniciarse con Windows por opción del usuario. El instalador por usuario se construye con `desktop/windows/build.ps1 -Package` y se distribuye por GitHub Releases.
+
 ### Registro, acceso y sesiones
 
 `app/api/auth` → `lib/auth.ts` y módulos del proveedor → `users`, identidades, tokens e intentos → cookie de sesión y preparación de contexto del navegador.
@@ -98,6 +102,8 @@ La aprobación individual/masiva está disponible en Medios, Editar anuncio y Ge
 Editor de medios → políticas de imagen/video y preparación local cuando corresponde → API autenticada → R2 más referencia D1 → moderación del archivo → lectura autorizada.
 
 Los medios y el anuncio se moderan por separado. No retirar la publicación aprobada al subir un archivo nuevo ni perder la foto principal aprobada antes de aceptar el reemplazo. `/media/:id` vuelve a comprobar propietario/estado del archivo y anuncio; soporta rangos sin saltarse autorización. Documentos de identidad, salud, evidencias y adjuntos tienen rutas y reglas propias. R2 no es un bucket público ni una copia de los datos de Git.
+
+`lib/identity-document-copy.ts` mantiene el aviso compartido para ocultar el número de documento de la cédula chilena antes de subir la foto, conservando legible el RUN. El cargador privado lo muestra para titulares, agencias autorizadas y administración. FAQ, reglas y las guías privadas lo muestran también encima del contenido cargado desde D1, y la página de privacidad lo presenta como orientación operativa junto a su sección de documentos, sin modificar su versión publicada.
 
 Privacidad manual, recorte, marca de agua, formatos, tamaños y duración se consultan en `profile-media-upload`, `photo-edit-policy`, `verification-documents`, `video-policy` y `video-validation`. Las cifras antiguas del README no deben reemplazar esos contratos.
 

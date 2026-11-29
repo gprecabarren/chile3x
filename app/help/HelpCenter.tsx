@@ -1,6 +1,6 @@
 "use client";
-import { ActionButton } from "@/app/ActionButton";
 
+import { ActionButton } from "@/app/ActionButton";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "@/app/NavigationLink";
 import { helpAnswer, helpTopicLink, HELP_QUERY_LIMIT, searchHelpTopics, sensitiveHelpQuery } from "@/lib/help-search";
@@ -9,90 +9,237 @@ import type { PublicWhatsappContact } from "@/lib/portal-whatsapp";
 import "./help-center.css";
 
 type Turn = { id: number; question: string; answer: ReturnType<typeof helpAnswer>; feedback?: "yes" | "no" };
-type Props = { audience: HelpAudience; topics: HelpTopic[]; contacts: PublicWhatsappContact[]; profiles?: HelpProfile[] };
-const NO_PROFILES: HelpProfile[] = [];
+type HelpShortcut = { href: string; label: string };
+type Props = {
+  audience: HelpAudience;
+  topics: HelpTopic[];
+  contacts: PublicWhatsappContact[];
+  profiles?: HelpProfile[];
+  shortcuts?: HelpShortcut[];
+};
 
-export function HelpCenter({ audience, topics, contacts, profiles = NO_PROFILES }: Props) {
+const NO_PROFILES: HelpProfile[] = [];
+const GUIDE_BATCH = 12;
+
+function GuideContent({ topic, profile }: { topic: HelpTopic; profile?: HelpProfile }) {
+  return <>
+    <h3>{topic.title}</h3>
+    <p>{topic.summary}</p>
+    <ol>{topic.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
+    <Link className="button button-outline help-action-link" href={helpTopicLink(topic, profile)}>{topic.link.label} <span aria-hidden="true">→</span></Link>
+    {profile && topic.audience === "account" && topic.link.target && <p className="help-source">Este enlace abre el anuncio «{profile.name}».</p>}
+  </>;
+}
+
+export function HelpCenter({ audience, topics, contacts, profiles = NO_PROFILES, shortcuts = [] }: Props) {
   const [mode, setMode] = useState<"chat" | "guides">("chat");
   const [question, setQuestion] = useState("");
+  const [guideQuery, setGuideQuery] = useState("");
   const [category, setCategory] = useState("");
+  const [guideLimit, setGuideLimit] = useState(GUIDE_BATCH);
+  const [selectedGuide, setSelectedGuide] = useState<HelpTopic>();
   const [profileId, setProfileId] = useState(() => profiles.length === 1 ? profiles[0].id : "");
   const [turns, setTurns] = useState<Turn[]>([]);
   const [warning, setWarning] = useState("");
   const counter = useRef(0);
   const log = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
-  const revealAnswer = useRef(false);
+  const guideHeading = useRef<HTMLHeadingElement>(null);
+  const guideCard = useRef<HTMLElement>(null);
+  const guideOpener = useRef<HTMLButtonElement>(null);
+  const guideGrid = useRef<HTMLDivElement>(null);
+  const firstNewGuide = useRef<number | undefined>(undefined);
+  const browsing = mode === "guides";
+  const lastTurnId = turns.at(-1)?.id;
+  const query = browsing ? guideQuery : question;
   const selectedProfile = profiles.find(profile => profile.id === profileId);
   const categories = [...new Set(topics.map(topic => topic.category))];
-  const visibleTopics = mode === "guides" && category ? topics.filter(topic => topic.category === category) : topics;
-  const results = question.trim() ? searchHelpTopics(visibleTopics, question, mode === "guides" ? 20 : 4).map(result => result.topic) : visibleTopics;
-  const examples = audience === "account" ? ["¿Cómo cambio una foto?", "No puedo subir un video", "¿Dónde veo mis comentarios?"] : ["¿Cómo edito un anuncio?", "¿Cómo apruebo todas las fotos?", "¿Cómo publico una historia?"];
+  const visibleTopics = browsing && category ? topics.filter(topic => topic.category === category) : topics;
+  const hasQuery = Boolean(query.trim());
+  const hasSafeQuery = hasQuery && !sensitiveHelpQuery(query);
+  const results = hasSafeQuery
+    ? searchHelpTopics(visibleTopics, query, browsing ? 20 : 4).map(result => result.topic)
+    : browsing && !hasQuery ? visibleTopics : [];
+  const examples = audience === "account"
+    ? ["¿Cómo cambio una foto?", "No puedo subir un video", "¿Dónde veo mis comentarios?"]
+    : ["¿Cómo edito un anuncio?", "¿Cómo apruebo todas las fotos?", "¿Cómo publico una historia?"];
 
   useEffect(() => {
     const container = log.current;
     const last = container?.querySelector<HTMLElement>(".help-chat-turn:last-child");
-    if (container && last) container.scrollTop += last.getBoundingClientRect().top - container.getBoundingClientRect().top;
-    if (revealAnswer.current) { container?.scrollIntoView({ block: "start", behavior: "instant" }); revealAnswer.current = false; }
-  }, [turns.length]);
+    if (!container || !last) return;
+    container.scrollTop += last.getBoundingClientRect().top - container.getBoundingClientRect().top;
+    last.querySelector<HTMLElement>(".help-answer")?.focus({ preventScroll: true });
+    container.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [lastTurnId]);
+
+  useEffect(() => {
+    if (!browsing || !selectedGuide) return;
+    guideCard.current?.focus({ preventScroll: true });
+    guideCard.current?.scrollIntoView({ block: "nearest", behavior: "instant" });
+  }, [browsing, selectedGuide]);
+
+  useEffect(() => {
+    if (firstNewGuide.current === undefined) return;
+    guideGrid.current?.querySelectorAll("button")[firstNewGuide.current]?.focus();
+    firstNewGuide.current = undefined;
+  }, [guideLimit]);
 
   function ask(value: string, topic?: HelpTopic) {
     const text = value.trim().slice(0, HELP_QUERY_LIMIT);
     if (!text) return;
-    if (sensitiveHelpQuery(text)) {
-      setWarning("No necesito tu correo, teléfono, clave ni códigos. Reformula la pregunta sin datos personales; no se agregó al historial del chat.");
+    if (!topic && sensitiveHelpQuery(text)) {
+      setWarning("Reformula la pregunta sin correos, teléfonos, claves ni códigos.");
       return;
     }
     const answer = topic ? { kind: "answer" as const, topics: [topic] } : helpAnswer(topics, text);
     const turn = { id: ++counter.current, question: text, answer };
-    if (topic) input.current?.blur();
-    revealAnswer.current = mode === "guides";
+    input.current?.blur();
     setTurns(current => [...current, turn].slice(-8));
-    setMode("chat");
     setQuestion("");
     setWarning("");
-    // Guide/example taps must not open the mobile keyboard or jump to the input.
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) { event.preventDefault(); ask(question); }
-  function feedback(id: number, value: "yes" | "no") { setTurns(current => current.map(turn => turn.id === id ? { ...turn, feedback: value } : turn)); }
+  function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!browsing) {
+      ask(question);
+      return;
+    }
+    if (!hasSafeQuery) {
+      if (hasQuery) setWarning("Reformula la búsqueda sin correos, teléfonos, claves ni códigos.");
+      return;
+    }
+    input.current?.blur();
+    guideHeading.current?.focus();
+  }
 
-  const supportLinks = <div className="help-support-links">{contacts.map(contact => <a key={contact.id} href={contact.href} target="_blank" rel="noopener noreferrer">WhatsApp · {contact.label}</a>)}<Link href="/contacto">Otros canales de contacto</Link></div>;
+  function feedback(id: number, value: "yes" | "no") {
+    setTurns(current => current.map(turn => turn.id === id ? { ...turn, feedback: value } : turn));
+  }
+
+  function selectMode(nextMode: typeof mode) {
+    setMode(nextMode);
+    setWarning("");
+  }
+
+  const supportLinks = <div className="help-support-links">
+    {contacts.map(contact => <a key={contact.id} href={contact.href} target="_blank" rel="noopener noreferrer">WhatsApp · {contact.label}</a>)}
+    <Link href="/contacto">Otros canales de contacto</Link>
+  </div>;
 
   return <section className="help-center" aria-label="Johnny Sins, centro de ayuda beta">
-    <header className="help-header"><span className="help-avatar">
-      {/* Licensed local portrait: no external image request or actor account connection. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/help/johnny-sins.jpg" width="342" height="459" alt="Retrato de Johnny Sins utilizado para el bot de ayuda" />
-    </span><div><p>BOT DE AYUDA DE CHILE3X <span className="help-beta">BETA</span></p><h2>Johnny Sins</h2><span>Hoy mi especialidad es ayudarte con tu anuncio.</span></div></header>
-    <p className="help-beta-notice">{HELP_BETA_NOTICE}</p>
-    <div className="help-toolbar"><nav aria-label="Modo del centro de ayuda"><ActionButton type="button" aria-pressed={mode === "chat"} onClick={() => setMode("chat")}>Preguntar</ActionButton><ActionButton type="button" aria-pressed={mode === "guides"} onClick={() => setMode("guides")}>Explorar guías <small>{topics.length}</small></ActionButton></nav><ActionButton className="help-reset" type="button" disabled={!turns.length} onClick={() => { setTurns([]); setQuestion(""); setWarning(""); input.current?.blur(); }}>Nueva conversación</ActionButton></div>
-    {profiles.length > 0 && <label className="help-profile-selector">¿Sobre qué anuncio necesitas ayuda?<select value={profileId} onChange={event => setProfileId(event.target.value)}><option value="">Mis anuncios (elegir después)</option>{profiles.map(profile => <option value={profile.id} key={profile.id}>{profile.name}</option>)}</select><small>Los enlaces de las guías abrirán la sección de este anuncio. Solo aparecen tus publicaciones.</small></label>}
-    {mode === "chat" && <>
-      <div className="help-chat-log" ref={log} role="log" aria-label="Conversación de ayuda" aria-live="polite" aria-relevant="additions">
-        <article className="help-answer help-welcome"><strong>Johnny Sins · Bot de ayuda beta</strong><p>Soy el bot de ayuda de Chile3X. Te muestro los pasos y enlaces del panel {audience === "admin" ? "administrativo" : "de tu cuenta"}. Esta versión no es IA generativa: utiliza guías revisadas. No soy una persona y no realizo cambios por ti.</p><p>No envíes contraseñas, códigos, documentos ni información de otras personas.</p><small>Las respuestas pueden contener errores. Si necesitas atención humana, tienes los WhatsApp oficiales al final.</small></article>
-        {turns.map(turn => <div className="help-chat-turn" key={turn.id}>
-          <div className="help-question"><span>Tú</span><p>{turn.question}</p></div>
-          <article className="help-answer"><strong>Johnny Sins · Bot de ayuda beta</strong>
-            {turn.answer.kind === "answer" ? turn.answer.topics.map(topic => <div key={topic.id}>
-              <h3>{topic.title}</h3><p>{topic.summary}</p><ol>{topic.steps.map((step, index) => <li key={index}>{step}</li>)}</ol>
-              <Link className="help-action-link" href={helpTopicLink(topic, selectedProfile)}>{topic.link.label} <span aria-hidden="true">→</span></Link>
-              <p className="help-source">Fuente: guía revisada de {topic.category.toLowerCase()}{selectedProfile && topic.audience === "account" && topic.link.target ? ` · ${selectedProfile.name}` : ""}.</p>
-            </div>) : turn.answer.kind === "choices" ? <><h3>Encontré varias posibilidades</h3><p>Elige la guía que se parezca a tu caso para no darte pasos equivocados.</p><div className="help-choices">{turn.answer.topics.map(topic => <ActionButton type="button" key={topic.id} onClick={() => ask(`Guía: ${topic.title}`, topic)}>{topic.title}<span aria-hidden="true">→</span></ActionButton>)}</div></> : <><h3>No encontré una guía clara para esa pregunta</h3><p>Prueba con la tarea concreta, por ejemplo “cambiar una foto”. Si tu caso sigue sin resolverse, contacta al equipo:</p>{supportLinks}</>}
-            <small className="help-answer-warning">{HELP_BETA_NOTICE}</small>
-            <div className="help-feedback"><span>¿Te sirvió?</span><ActionButton type="button" aria-pressed={turn.feedback === "yes"} onClick={() => feedback(turn.id, "yes")}>Sí</ActionButton><ActionButton type="button" aria-pressed={turn.feedback === "no"} onClick={() => feedback(turn.id, "no")}>No, necesito ayuda</ActionButton></div>
-            {turn.feedback === "yes" && <p className="help-feedback-note" role="status">¡Bien! Puedes preguntar por otro paso. Tu valoración queda solo en esta visita.</p>}
-            {turn.feedback === "no" && <div className="help-feedback-note" role="status"><p>El asistente no abrió un ticket ni envió tu conversación. Puedes explicar tu caso directamente al equipo:</p>{supportLinks}</div>}
-          </article>
-        </div>)}
+    <header className="help-header">
+      <span className="help-avatar">
+        {/* Licensed local portrait with credits below. */}
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/help/johnny-sins.jpg" width="342" height="459" alt="" />
+      </span>
+      <div><p>BOT DE AYUDA DE CHILE3X <span className="help-beta">BETA</span></p><h2>Johnny Sins</h2><span>Pregunta por una tarea o abre una guía de tu panel.</span></div>
+    </header>
+    <div className="help-toolbar">
+      <nav aria-label="Modo del centro de ayuda">
+        <ActionButton className="button button-outline" type="button" aria-pressed={!browsing} onClick={() => selectMode("chat")}>Preguntar</ActionButton>
+        <ActionButton className="button button-outline" type="button" aria-pressed={browsing} onClick={() => selectMode("guides")}>Explorar guías</ActionButton>
+      </nav>
+      {!browsing && turns.length > 0 && <ActionButton className="button button-outline help-reset" type="button" onClick={() => {
+        setTurns([]); setQuestion(""); setWarning(""); input.current?.focus({ preventScroll: true });
+      }}>Nueva conversación</ActionButton>}
+    </div>
+    <form className="help-search-form" onSubmit={submit} role="search">
+      <label htmlFor="help-question">{browsing ? "Buscar en las guías" : "Pregunta o busca una tarea"}</label>
+      <div>
+        <input id="help-question" type="search" ref={input} value={query} onChange={event => {
+          if (browsing) {
+            setGuideQuery(event.target.value);
+            setGuideLimit(GUIDE_BATCH);
+            setSelectedGuide(undefined);
+          } else setQuestion(event.target.value);
+          setWarning("");
+        }} maxLength={HELP_QUERY_LIMIT} autoComplete="off" placeholder={browsing ? "Ej. Cambiar una foto" : "Ej. ¿Cómo cambio una foto?"} aria-describedby="help-query-privacy" />
+        <ActionButton className="button button-primary" type="submit" disabled={!hasQuery}>{browsing ? "Buscar" : "Preguntar"}</ActionButton>
       </div>
-      {!turns.length && <div className="help-examples" aria-label="Preguntas de ejemplo">{examples.map(example => <ActionButton type="button" key={example} onClick={() => ask(example)}>{example}</ActionButton>)}</div>}
-    </>}
-    <form className="help-search-form" onSubmit={submit} role="search"><label htmlFor="help-question">{mode === "chat" ? "Pregunta o busca una tarea" : "Buscar en las guías"}</label><div><input id="help-question" ref={input} value={question} onChange={event => { setQuestion(event.target.value); setWarning(""); }} maxLength={HELP_QUERY_LIMIT} autoComplete="off" placeholder="Ej. ¿Cómo cambio una foto?" aria-describedby="help-query-privacy" /><ActionButton type="submit" disabled={!question.trim()}>Preguntar <span aria-hidden="true">→</span></ActionButton></div><small id="help-query-privacy">Tu consulta no se envía a una IA externa ni se guarda en nuestra base de datos. La conversación se borra al salir o recargar.</small></form>
+      <small id="help-query-privacy">La consulta se procesa en este navegador. Evita escribir datos personales, claves o códigos.</small>
+    </form>
     {warning && <p className="help-input-warning" role="alert">{warning}</p>}
-    {mode === "guides" && <nav className="help-categories" aria-label="Categorías de ayuda"><ActionButton type="button" aria-pressed={!category} onClick={() => setCategory("")}>Todas</ActionButton>{categories.map(item => <ActionButton type="button" key={item} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</ActionButton>)}</nav>}
-    {(mode === "guides" || question.trim()) && <section className="help-guide-results" aria-label="Guías encontradas"><h3>{mode === "guides" ? "Guías disponibles para tu panel" : "Guías relacionadas con tu búsqueda"}</h3>{results.length ? <div>{results.slice(0, mode === "guides" ? 40 : 4).map(topic => <ActionButton type="button" key={topic.id} onClick={() => ask(`Guía: ${topic.title}`, topic)}><small>{topic.category}</small><strong>{topic.title}</strong><span>{topic.summary}</span><b>Abrir guía →</b></ActionButton>)}</div> : <p>No hay coincidencias. Prueba otra palabra o utiliza los canales de soporte.</p>}</section>}
-    <aside className="help-human-support" aria-label="Soporte humano"><h3>¿No se resolvió?</h3><p>Habla con el equipo de Chile3X. La ayuda del sitio no coordina citas ni acuerdos de los anuncios.</p>{supportLinks}</aside>
-    <footer className="help-footer"><span>Guías del centro de ayuda de Chile3X</span><span>Solo orientación: no cambia datos ni permisos.</span><details><summary>Créditos de imagen</summary><span>Foto de Johnny Sins: <a href="https://commons.wikimedia.org/wiki/File:Guy,_Ava_Lauren_at_XRCO_Awards_2007_1_(cropped).jpg" target="_blank" rel="noopener noreferrer">Luke Ford, recorte de Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by-sa/2.5/" target="_blank" rel="noopener noreferrer">CC BY-SA 2.5</a>.</span></details></footer>
+    {!browsing && !turns.length && !question.trim() && <div className="help-examples" aria-label="Preguntas de ejemplo">
+      {examples.map(example => <ActionButton className="button button-outline" type="button" key={example} onClick={() => ask(example)}>{example}</ActionButton>)}
+    </div>}
+    {profiles.length > 0 && <label className="help-profile-selector">Anuncio para los enlaces de las guías
+      <select value={profileId} onChange={event => setProfileId(event.target.value)}>
+        <option value="">Mis anuncios (elegir después)</option>
+        {profiles.map(profile => <option value={profile.id} key={profile.id}>{profile.name}</option>)}
+      </select>
+    </label>}
+    {!browsing && hasSafeQuery && results.length > 0 && <section className="help-chat-matches" aria-label="Guías relacionadas">
+      <h3>Guías relacionadas</h3>
+      <div className="help-choices">{results.map(topic => <ActionButton className="button button-outline" type="button" key={topic.id} onClick={() => ask(topic.title, topic)}>{topic.title}</ActionButton>)}</div>
+    </section>}
+    {!browsing && turns.length > 0 && <div className="help-chat-log" ref={log} role="log" aria-label="Conversación de ayuda" aria-live="polite" aria-relevant="additions">
+      {turns.map(turn => <div className="help-chat-turn" key={turn.id}>
+        <div className="help-question"><span>Tú</span><p>{turn.question}</p></div>
+        <article className="help-answer" tabIndex={-1}>
+          <strong>Johnny Sins · Bot de ayuda beta</strong>
+          {turn.answer.kind === "answer" ? turn.answer.topics.map(topic => <GuideContent key={topic.id} topic={topic} profile={selectedProfile} />) : turn.answer.kind === "choices" ? <>
+            <h3>Encontré varias posibilidades</h3><p>Elige la guía que se parezca a tu caso.</p>
+            <div className="help-choices">{turn.answer.topics.map(topic => <ActionButton className="button button-outline" type="button" key={topic.id} onClick={() => ask(topic.title, topic)}>{topic.title}</ActionButton>)}</div>
+          </> : <>
+            <h3>No encontré una guía para esa pregunta</h3><p>Prueba con una tarea concreta, como «cambiar una foto», o explora las categorías.</p>
+            <ActionButton className="button button-outline" type="button" onClick={() => selectMode("guides")}>Explorar guías</ActionButton>
+          </>}
+          {turn.answer.kind === "answer" && <div className="help-feedback">
+            <span>¿Te sirvió?</span>
+            <ActionButton className="button button-outline" type="button" aria-pressed={turn.feedback === "yes"} onClick={() => feedback(turn.id, "yes")}>Sí</ActionButton>
+            <ActionButton className="button button-outline" type="button" aria-pressed={turn.feedback === "no"} onClick={() => feedback(turn.id, "no")}>Necesito ayuda</ActionButton>
+          </div>}
+          {turn.feedback === "yes" && <p className="help-feedback-note" role="status">Gracias. Tu valoración queda en esta visita.</p>}
+          {turn.feedback === "no" && <div className="help-feedback-note"><p role="status">Puedes explicar tu caso al equipo. La conversación permanece en tu navegador.</p>{supportLinks}</div>}
+        </article>
+      </div>)}
+    </div>}
+    {browsing && <section className="help-guide-results" aria-labelledby="help-guide-heading">
+      <div className="help-guide-filter">
+        <h3 id="help-guide-heading" tabIndex={-1} ref={guideHeading}>Guías disponibles</h3>
+        <label>Categoría <select value={category} onChange={event => {
+          setCategory(event.target.value); setGuideLimit(GUIDE_BATCH); setSelectedGuide(undefined);
+        }}>
+          <option value="">Todas</option>
+          {categories.map(item => <option key={item}>{item}</option>)}
+        </select></label>
+      </div>
+      <p className="help-guide-count" role="status">{results.length === 1 ? "1 guía" : `${results.length} guías`}</p>
+      {selectedGuide && <article className="help-answer help-selected-guide" ref={guideCard} tabIndex={-1}>
+        <GuideContent topic={selectedGuide} profile={selectedProfile} />
+        <ActionButton className="button button-outline help-guide-close" type="button" onClick={() => {
+          setSelectedGuide(undefined);
+          guideOpener.current?.focus();
+        }}>Cerrar guía</ActionButton>
+      </article>}
+      {results.length ? <>
+        <div className="help-guide-grid" ref={guideGrid}>{results.slice(0, guideLimit).map(topic => <ActionButton className="button button-outline" type="button" key={topic.id} aria-label={`Abrir guía: ${topic.title}`} aria-expanded={selectedGuide?.id === topic.id} onClick={event => {
+          guideOpener.current = event.currentTarget;
+          setSelectedGuide(topic);
+        }}>
+          <small>{topic.category}</small><strong>{topic.title}</strong><span>{topic.summary}</span>
+        </ActionButton>)}</div>
+        {results.length > guideLimit && <ActionButton className="button button-outline help-more-guides" type="button" onClick={() => {
+          firstNewGuide.current = guideLimit;
+          setGuideLimit(limit => limit + GUIDE_BATCH);
+        }}>Mostrar más guías</ActionButton>}
+      </> : <p>{hasQuery && !hasSafeQuery ? "Busca sin datos personales." : "Prueba otra palabra o categoría."}</p>}
+    </section>}
+    {shortcuts.length > 0 && <nav className="help-shortcuts" aria-label="Atajos del panel">
+      <h3>Atajos del panel</h3>
+      <div>{shortcuts.map(shortcut => <Link className="button button-outline" href={shortcut.href} key={shortcut.href}>{shortcut.label}</Link>)}</div>
+    </nav>}
+    <aside className="help-human-support" aria-label="Soporte humano">
+      <h3>Contactar al equipo</h3>
+      <p>{HELP_BETA_NOTICE}</p>
+      {supportLinks}
+    </aside>
+    <footer className="help-footer">
+      <span>La ayuda usa guías revisadas, no es IA generativa y solo orienta.</span>
+      <details><summary>Créditos de imagen</summary><span>Foto de Johnny Sins · <a href="https://commons.wikimedia.org/wiki/File:Guy,_Ava_Lauren_at_XRCO_Awards_2007_1_(cropped).jpg" target="_blank" rel="noopener noreferrer">Luke Ford, recorte de Wikimedia Commons</a> · <a href="https://creativecommons.org/licenses/by-sa/2.5/" target="_blank" rel="noopener noreferrer">CC BY-SA 2.5</a>.</span></details>
+    </footer>
   </section>;
 }

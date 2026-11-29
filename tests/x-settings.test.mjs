@@ -34,5 +34,6 @@ test('X private settings cannot become public, never prefill secrets and require
   assert.match(page, /name="x_oauth_client_secret" type="password"/);
   assert.doesNotMatch(page, /defaultValue=\{[^}]*clientSecret/);
   assert.match(page, /name === "x" \? "\/api\/admin\/x-settings"/);
-  assert.match(await source('app/admin/configuracion/page.tsx'), /\["x", "Inicio con X"/);
+  assert.match(await source('app/admin/configuracion/page.tsx'), /visibleAdminSettingsSections\(admin\)/);
+  assert.match(await source('lib/admin-settings-navigation.ts'), /slug: "x", label: "Inicio con X"/);
 });

@@ -19,7 +19,7 @@ async function moduleUrl(path,resolve) {
 const retention=await import(await moduleUrl('worker/data-retention.ts',()=>url('lib/data-retention-policy.ts')));
 const policyUrl=await moduleUrl('lib/help-guide-policy.ts',()=>url('lib/admin-permissions.ts'));
 const policy=await import(policyUrl);
-const help=await import(await moduleUrl('lib/help-guides.ts',name=>name==='drizzle-orm'?import.meta.resolve(name):name==='@/db/schema'?url('db/schema.ts'):name==='@/lib/help-guide-policy'?policyUrl:name==='@/lib/identity-document-copy'?url('lib/identity-document-copy.ts'):stub));
+const help=await import(await moduleUrl('lib/help-guides.ts',name=>name==='drizzle-orm'?import.meta.resolve(name):name==='@/db/schema'?url('db/schema.ts'):name==='@/lib/help-guide-policy'?policyUrl:name==='@/lib/help-guide-defaults'?url('lib/help-guide-defaults.ts'):name==='@/lib/identity-document-copy'?url('lib/identity-document-copy.ts'):stub));
 const account=await import(await moduleUrl('lib/account-data.ts',()=> 'data:text/javascript,export const isValidAccountLocation=()=>true,normalizeAccountCity=x=>x;'));
 
 function binding(db, beforeBatch=()=>{}) {
@@ -131,6 +131,32 @@ test('persisted document guides include the shared Chilean ID advice without rew
   assert.deepEqual(await help.getStoredHelpTopics('admin'),[]);
   assert.deepEqual((await help.getStoredHelpTopics('admin',{capabilities:['private.view']})).map(topic=>topic.steps),[[...customSteps,CHILEAN_ID_UPLOAD_GUIDANCE]]);
   assert.equal(db.prepare("SELECT steps FROM help_guides WHERE id='documents'").get().steps,JSON.stringify(customSteps));
+ }finally{db.close();delete globalThis.__helpDb;}
+});
+test('legacy help seed is refreshed on reads while saved edits and retired guides are respected',async()=>{
+ const db=new DatabaseSync(':memory:');try{
+  const migration=await readFile(new URL('../drizzle/0045_help_and_session_isolation.sql',import.meta.url),'utf8');
+  db.exec(migration.slice(0,migration.indexOf('ALTER TABLE')));
+  const stockIds=['photo-edit','photo-effects','video','admin-bugs','general-help'];
+  for(const line of migration.split('\n')) {
+   if(line.startsWith('INSERT INTO help_guides')&&stockIds.some(id=>line.includes(`VALUES ('${id}',`))) db.exec(line);
+  }
+  const stockPhoto=db.prepare("SELECT steps FROM help_guides WHERE id='photo-edit'").get().steps;
+  db.exec("UPDATE help_guides SET is_deleted=1 WHERE id='photo-effects'");
+  db.exec("UPDATE help_guides SET updated_by='admin-editor', steps='[\"Pasos personalizados\"]' WHERE id='general-help'");
+  globalThis.__helpDb=drizzle(binding(db),{schema});
+  const accountTopics=await help.getStoredHelpTopics('account');
+  assert.match(accountTopics.find(topic=>topic.id==='photo-edit').steps[1],/Elegir fotos/);
+  assert.match(accountTopics.find(topic=>topic.id==='video').steps[1],/inicio y el final/);
+  assert.deepEqual(accountTopics.find(topic=>topic.id==='general-help').steps,['Pasos personalizados']);
+  assert.ok(!accountTopics.some(topic=>topic.id==='photo-effects'||topic.id==='admin-bugs'));
+  const adminTopics=await help.getStoredHelpTopics('admin',{capabilities:['bugs.manage']});
+  const bugs=adminTopics.find(topic=>topic.id==='admin-bugs');
+  assert.equal(bugs.link.href,'/admin/testing?seccion=bugs');
+  assert.equal(bugs.steps[0],'Abre Testing y elige Reportes de errores.');
+  assert.ok(!(await help.getStoredHelpTopics('admin')).some(topic=>topic.id==='admin-bugs'));
+  assert.equal(db.prepare("SELECT steps FROM help_guides WHERE id='photo-edit'").get().steps,stockPhoto);
+  assert.equal(db.prepare("SELECT link_href FROM help_guides WHERE id='admin-bugs'").get().link_href,'/admin/bugs');
  }finally{db.close();delete globalThis.__helpDb;}
 });
 test('DOB cutoff follows the Chilean calendar; stories display exact Chile time and newest first',()=>{

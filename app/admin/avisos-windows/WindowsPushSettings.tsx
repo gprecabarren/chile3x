@@ -66,11 +66,27 @@ export function WindowsPushSettings() {
 
   return <div className="mobile-push-settings windows-push-settings">
     <section className="sample-admin-card windows-push-card">
-      <h2>Vincular equipo</h2>
-      <p className="admin-notice"><strong>Descarga en revisión.</strong> Microsoft Defender detectó el ZIP publicado. Puedes recibir estos avisos desde Chrome mientras se revisa el instalador.</p>
-      <p>Para vincular una instalación existente, genera un código y pégalo en la app. Dura cinco minutos y permite vincular un equipo.</p>
+      <h2>Instala Chile3X en Windows</h2>
+      <p>La app web se abre en su propia ventana y recibe los avisos de tu navegador.</p>
+      <ol className="windows-push-steps">
+        <li>Abre Chile3X con Chrome o Microsoft Edge en el equipo que quieras usar.</li>
+        <li>Selecciona <strong>Instalar</strong> en la barra de direcciones. Si no aparece, en Chrome abre <strong>Transmitir, guardar y compartir → Instalar página como app</strong>. En Edge abre <strong>Más herramientas → Aplicaciones → Instalar este sitio como una aplicación</strong>.</li>
+        <li>Abre Chile3X desde Inicio o la barra de tareas. En <strong>Notificaciones</strong>, activa los avisos y envía una prueba.</li>
+      </ol>
       <div className="mobile-push-actions">
-        <ActionAnchor className="button button-primary" href="/admin/avisos-moviles">Configurar avisos del navegador</ActionAnchor>
+        <ActionAnchor className="button button-primary" href="/admin/avisos-moviles#app-web">Instalar la app web y activar avisos</ActionAnchor>
+      </div>
+      <p className="admin-notice"><strong>Descarga en revisión.</strong> La descarga del instalador nativo está pausada tras una detección de Microsoft Defender.</p>
+    </section>
+    <section className="sample-admin-card windows-push-card">
+      <h2>Vincula la app de escritorio</h2>
+      <p>Si ya usas Chile3X Avisos en la bandeja de Windows, puedes vincular esa instalación en tres pasos.</p>
+      <ol className="windows-push-steps">
+        <li>Abre <strong>Chile3X Avisos</strong> desde Inicio o desde la bandeja del sistema.</li>
+        <li>Genera un código aquí y cópialo. Dura cinco minutos y vincula un equipo.</li>
+        <li>Pégalo en la app, selecciona <strong>Vincular</strong> y luego <strong>Probar aviso</strong>.</li>
+      </ol>
+      <div className="mobile-push-actions">
         <ActionButton className="button button-outline" type="button" disabled={busy} onClick={() => void perform(async () => {
           const result = await api<{ code: string }>({ action: "code" });
           setCode(result.code);
@@ -85,7 +101,7 @@ export function WindowsPushSettings() {
           setNotice("Código copiado.");
         })}>Copiar código</ActionButton>
       </div>}
-      <p>La app busca avisos cada minuto mientras está en la bandeja. Para consultar el detalle de un aviso se abre el panel en tu navegador.</p>
+      <p>La app revisa los avisos cada minuto mientras está en la bandeja. Al seleccionar un aviso, su detalle se abre en tu navegador.</p>
     </section>
     {error && <p className="admin-notice" role="alert">{error}</p>}
     {notice && <p role="status">{notice}</p>}

@@ -6,6 +6,22 @@
   background: var(--glass-surface, #111722);
 }
 
+.windows-push-steps {
+  display: grid;
+  gap: 8px;
+  max-width: 70ch;
+  margin-block: 12px;
+  padding-inline-start: 1.35rem;
+  color: #bdc9da;
+  line-height: 1.6;
+}
+
+.windows-push-steps li::marker,
+.windows-push-steps strong {
+  color: #edf4fd;
+  font-weight: 650;
+}
+
 .windows-push-code {
   display: flex;
   flex-wrap: wrap;

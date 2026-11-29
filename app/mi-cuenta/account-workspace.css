@@ -1,19 +1,16 @@
 .account-workspace { --account-sidebar-width:256px; min-height:100dvh; color:#f7f4f0; background:#0a0c14; }
 .account-workspace *, .account-workspace *::before, .account-workspace *::after { box-sizing:border-box; }
 .account-workspace .account-sidebar { position:fixed; inset:0 auto 0 0; z-index:110; width:var(--account-sidebar-width); display:flex; flex-direction:column; background:#101621; border-right:1px solid #343d50; transition:transform .18s ease; }
-.account-sidebar-head { display:flex; align-items:center; gap:10px; min-height:82px; padding:18px 16px; border-bottom:1px solid #30394b; }
 .account-sidebar-brand { display:flex; flex:1 1 auto; flex-wrap:wrap; gap:8px; align-items:center; min-width:0; }
 .account-sidebar-brand > a:first-child { display:flex; flex:0 0 auto; }
 .account-sidebar-brand .official-chile3x-logo { width:124px; height:auto; }
 .account-sidebar-brand .account-brand-home { display:grid; place-items:center; min-height:36px; padding:7px 8px; border:1px solid #8c4650; border-radius:var(--corner-7); color:#ffd0d4; background:#351c25; font-size:10px; font-weight:800; letter-spacing:.04em; text-decoration:none; white-space:nowrap; }
-.account-sidebar-navigation { flex:1 1 auto; overflow-y:auto; min-height:0; overscroll-behavior:contain; padding:16px 12px; scrollbar-width:thin; }
-.account-sidebar nav { display:flex; flex-direction:column; gap:5px; width:100%; margin:0; }
-.account-sidebar :is(nav,.account-sidebar-head) > a { display:flex; align-items:center; gap:12px; width:100%; min-height:44px; padding:11px 12px; border:1px solid transparent; border-radius:var(--corner-8); color:#cbd5e4; font-size:13px; font-weight:600; line-height:1.4; text-decoration:none; }
-.account-sidebar :is(nav,.account-sidebar-head) > a > svg { width:19px; height:19px; flex:0 0 19px; }
-.account-sidebar :is(nav,.account-sidebar-head) > a > span { min-width:0; overflow-wrap:anywhere; }
-.account-sidebar :is(nav,.account-sidebar-head) > a.is-current { background:#3b202e; border-color:#97515e; color:#fff; }
-@media(hover:hover) and (pointer:fine) { .account-sidebar :is(nav,.account-sidebar-head) > a:hover:not(.is-current) { background:#1b2535; border-color:#3c495e; color:#fff; } }
-.account-sidebar nav small { font-size:10px; color:#bfc6d4; }
+.account-sidebar-navigation :is(.panel-sidebar-leading,.panel-sidebar-links) > a { display:flex; align-items:center; gap:12px; width:100%; min-height:44px; padding:11px 12px; border:1px solid transparent; border-radius:var(--corner-8); color:#cbd5e4; font-size:13px; font-weight:600; line-height:1.4; text-decoration:none; }
+.account-sidebar-navigation a > svg { width:19px; height:19px; flex:0 0 19px; }
+.account-sidebar-navigation :is(.panel-sidebar-leading,.panel-sidebar-links) > a > span { min-width:0; overflow-wrap:anywhere; }
+.account-sidebar-navigation a.is-current { background:#3b202e; border-color:#97515e; color:#fff; }
+@media(hover:hover) and (pointer:fine) { .account-sidebar-navigation :is(.panel-sidebar-leading,.panel-sidebar-links) > a:hover:not(.is-current) { background:#1b2535; border-color:#3c495e; color:#fff; } }
+.account-sidebar-navigation a small { font-size:10px; color:#bfc6d4; }
 .account-sidebar .account-legal-links { margin:12px 0 0; padding:12px; border-top:1px solid #343d50; font-size:12px; }
 .account-sidebar .account-legal-links summary { cursor:pointer; }
 .account-sidebar .account-legal-links div { display:grid; gap:12px; padding-top:14px; }
@@ -34,7 +31,7 @@
 @media(max-width:1099px) {
  .account-workspace .account-root { margin-left:0; }.account-workspace .account-sidebar { width:min(300px,calc(100vw - 40px)); transform:translateX(-100%); visibility:hidden; }.account-workspace.is-mobile-open .account-sidebar { visibility:visible; transform:translateX(0); }
  .account-desktop-toggle, .account-toolbar-label { display:none!important; }.account-toolbar .account-mobile-toggle, .account-workspace .account-toolbar-brand { display:flex; }.account-toolbar-brand { min-width:0; flex:1 1 auto; }
- .account-sidebar-backdrop { display:block; position:fixed; inset:0; z-index:100; border:0; background:#0009; }.account-sidebar-head .account-drawer-close { display:grid; place-items:center; width:42px; height:42px; flex:0 0 42px; padding:0; border:1px solid #526076; border-radius:var(--corner-9); color:#dce6f4; background:#172230; font-size:24px; cursor:pointer; }
+ .account-sidebar-backdrop { display:block; position:fixed; inset:0; z-index:100; border:0; background:#0009; }.account-drawer-close { display:grid; place-items:center; width:42px; height:42px; flex:0 0 42px; padding:0; border:1px solid #526076; border-radius:var(--corner-9); color:#dce6f4; background:#172230; font-size:24px; cursor:pointer; }
  .account-sidebar .official-chile3x-logo { width:110px; }
 }
 @media(max-width:620px) { .account-workspace .account-toolbar { padding:10px 14px; gap:10px; min-height:64px; }.account-toolbar-brand .official-chile3x-logo { width:96px; }.account-toolbar-brand .account-sidebar-brand { gap:9px; }.account-view-site { font-size:11px; }.account-workspace .account-content { width:calc(100% - 28px); padding-top:32px; }.account-workspace .account-heading h1 { font-size:clamp(32px,9vw,44px); } }

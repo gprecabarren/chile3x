@@ -12,8 +12,12 @@ body :is(button,input,select,textarea) { font-family:var(--font-site); }
 :is(.admin-workspace,.account-workspace) :is(.admin-root,.account-root) :is(.admin-heading,.account-heading) h1 { font-size:clamp(30px,3.2vw,48px); font-weight:600; letter-spacing:-.045em; line-height:1.12; }
 .site-header :is(.header-publish,.header-stories-button),.hero-actions .button,.free-publish-actions .button { border-radius:999px; }
 .directory-city-options button { font-weight:550; }
-.admin-workspace .admin-sidebar-head,.account-workspace .account-sidebar-head { min-height:60px; padding:8px 14px; }
-.panel-sidebar-summary { flex:1 1 0; min-width:0; }
+.panel-sidebar-navigation { display:flex; flex:1 1 auto; flex-direction:column; min-height:0; gap:0; margin:0; padding-top:8px; }
+.panel-sidebar-navigation :is(.panel-sidebar-leading,.panel-sidebar-links) { padding-inline:12px; overflow-y:auto; scrollbar-gutter:stable; scrollbar-width:thin; scrollbar-color:#536078 transparent; }
+.panel-sidebar-leading { display:flex; align-items:center; flex:0 0 auto; gap:8px; padding-block:5px; }
+.panel-sidebar-leading > a { flex:1 1 0; min-width:0; }
+.panel-sidebar-links { display:grid; align-content:start; flex:1 1 auto; min-height:0; gap:5px; padding-bottom:14px; overscroll-behavior:contain; }
+.panel-sidebar-navigation :is(.panel-sidebar-leading,.panel-sidebar-links) > a:focus-visible { outline-offset:-3px; }
 .admin-workspace .admin-sidebar-identity,.account-workspace .account-sidebar-identity { display:block; }
 .admin-workspace .admin-sidebar-identity > div,.account-workspace .account-sidebar-identity > a { display:block; width:100%; min-width:0; }
 .admin-workspace .admin-sidebar-identity strong,.account-workspace .account-sidebar-identity strong { font-size:14px; line-height:1.5; }

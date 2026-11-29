@@ -71,13 +71,13 @@ test('OnlyFans keeps its validated contact flow and uses a local decorative bran
  assert.match(styles,/\.profile-contact-actions \.onlyfans-brand-mark/);
 });
 
-test('panel drawers show Resumen in the head, keeping toolbar labels separate',async()=>{
+test('panel drawers show Resumen as the first navigation item, keeping toolbar labels separate',async()=>{
  for(const kind of ['admin','mi-cuenta']){
   const shell=await source(`app/${kind}/_components.tsx`);
   const workspace=await source(`app/${kind}/${kind==='admin'?'AdminWorkspace':'AccountWorkspace'}.tsx`);
-  assert.match(shell,/overview=\{<\w+ className="panel-sidebar-summary" href=\{overview.href\}>\{overview.label\}/);
-  assert.match(workspace,/-sidebar-head">\{overview\}/);
-  assert.doesNotMatch(workspace,/-sidebar-head">\{toolbarBrand\}/);
+  assert.match(shell,/overview=\{<\w+ href=\{overview.href\}>\{overview.label\}/);
+  assert.match(workspace,/panel-sidebar-leading">\{overview\}/);
+  assert.doesNotMatch(workspace,/panel-sidebar-leading">\{toolbarBrand\}/);
   assert.match(shell,/toolbarBrand=\{toolbarBrand\}/);assert.match(workspace,/>\{toolbarBrand\}<\/div>/);
   assert.doesNotMatch(workspace,/toolbar-brand">\{brand\}/);
  }

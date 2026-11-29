@@ -1,15 +1,17 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ActionButton } from "@/app/ActionButton";
+import type { SiteAnnouncementSpeed } from "@/lib/site-announcement";
 import "./site-announcement.css";
 
-export function PublicSiteAnnouncement({ message }: { message: string }) {
+export function PublicSiteAnnouncement({ message, speed }: { message: string; speed: SiteAnnouncementSpeed }) {
   const content = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLSpanElement>(null);
-  const [seconds, setSeconds] = useState(0);
-  const [paused, setPaused] = useState(false);
-  const moving = seconds > 0 && !paused;
+  const [textWidth, setTextWidth] = useState(0);
+  const [expanded, setExpanded] = useState(false);
+  const canExpand = textWidth > 0;
+  const moving = canExpand && !expanded;
 
   useEffect(() => {
     const container = content.current;
@@ -17,10 +19,9 @@ export function PublicSiteAnnouncement({ message }: { message: string }) {
     if (!container || !text) return;
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
     const update = () => {
-      // Measure the space for the message before reserving the pause control.
       const width = container.getBoundingClientRect().width;
       const textWidth = text.getBoundingClientRect().width;
-      setSeconds(!preference.matches && textWidth > width + 0.5 ? Math.max(12, Math.ceil(textWidth / 42)) : 0);
+      setTextWidth(!preference.matches && textWidth > width + 0.5 ? textWidth : 0);
     };
     update();
     const observer = new ResizeObserver(update);
@@ -33,18 +34,20 @@ export function PublicSiteAnnouncement({ message }: { message: string }) {
     };
   }, []);
 
-  return <div className="site-announcement" role="region" aria-label="Aviso del sitio" ref={content}>
-    <div className="site-announcement-viewport">
-      <span className="site-announcement-measure" aria-hidden="true" ref={measure}>{message}</span>
-      <div className={moving ? "site-announcement-track is-moving" : "site-announcement-track"} style={moving ? { animationDuration: `${seconds}s` } : undefined}>
-        <span>{message}</span>
-        {moving && <span className="site-announcement-copy" aria-hidden="true">{message}</span>}
-      </div>
-    </div>
-    {seconds > 0 && <ActionButton type="button" className="button button-outline site-announcement-motion"
-      aria-label={moving ? "Pausar el movimiento del aviso" : "Reanudar el movimiento del aviso"}
-      onClick={() => setPaused(value => !value)}>
-      <span className={moving ? "site-announcement-pause" : "site-announcement-play"} aria-hidden="true" />
-    </ActionButton>}
+  const track = <span className={moving ? "site-announcement-track is-moving" : "site-announcement-track"}
+    aria-hidden={canExpand || undefined} style={moving ? { "--site-announcement-text-width": textWidth } as CSSProperties : undefined}>
+    <span>{message}</span>
+    {moving && <span className="site-announcement-copy" aria-hidden="true">{message}</span>}
+  </span>;
+
+  return <div className="site-announcement" role="region" aria-label="Aviso del sitio" data-speed={speed} ref={content}>
+    <span className="site-announcement-measure-frame" aria-hidden="true">
+      <span className="site-announcement-measure" ref={measure}>{message}</span>
+    </span>
+    {canExpand
+      ? <ActionButton type="button" className="button site-announcement-viewport" aria-expanded={expanded}
+        aria-label={message} title={expanded ? "Volver a desplazar el aviso" : "Ver aviso completo"}
+        onClick={() => setExpanded(value => !value)}>{track}</ActionButton>
+      : <span className="site-announcement-viewport">{track}</span>}
   </div>;
 }

@@ -33,8 +33,10 @@ export function AdminWorkspace({overview,toolbarBrand,navigation,searchEntries,i
  return <div className={`admin-workspace${collapsed?' is-desktop-collapsed':''}${mobileOpen?' is-mobile-open':''}`}>
   {mobileOpen&&<ActionButton className="admin-sidebar-backdrop" aria-label="Cerrar menú administrativo" type="button" onClick={()=>setMobileOpen(false)} />}
   <aside className="admin-sidebar" id="admin-sidebar" ref={sidebar} role={mobileOpen?'dialog':undefined} aria-modal={mobileOpen||undefined} aria-label="Menú administrativo" inert={collapsed&&!mobileOpen||undefined} onClick={event=>{if(event.target instanceof Element&&event.target.closest('a[href]'))setMobileOpen(false);}}>
-   <div className="admin-sidebar-head">{overview}<ActionButton className="admin-drawer-close" type="button" ref={closeButton} aria-label="Cerrar menú administrativo" onClick={()=>setMobileOpen(false)}>×</ActionButton></div>
-   <div className="admin-sidebar-navigation">{navigation}</div>
+   <nav className="panel-sidebar-navigation admin-sidebar-navigation" aria-label="Administración">
+    <div className="panel-sidebar-leading">{overview}<ActionButton className="admin-drawer-close" type="button" ref={closeButton} aria-label="Cerrar menú administrativo" onClick={()=>setMobileOpen(false)}>×</ActionButton></div>
+    <div className="panel-sidebar-links">{navigation}</div>
+   </nav>
    <footer className="admin-sidebar-footer">{identity}</footer>
   </aside>
   <main className="admin-root" inert={mobileOpen||undefined}>

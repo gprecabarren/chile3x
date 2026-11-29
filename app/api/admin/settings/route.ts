@@ -62,12 +62,13 @@ export async function POST(request: NextRequest) {
   const updatedAt = new Date().toISOString();
   const rows: Array<{ key: string; value: string; updatedBy: string; updatedAt: string }> = [];
   const set = (key: string, value: string) => rows.push({ key, value, updatedBy: admin.id, updatedAt });
-  if (formData.has("site_announcement_enabled") || formData.has("site_announcement_message")) {
+  if (formData.has("site_announcement_enabled") || formData.has("site_announcement_message") || formData.has("site_announcement_speed")) {
     if (!adminHasCapability(admin, "announcement.manage")) return new Response("El aviso está reservado al propietario del sitio.", { status: 403 });
     const announcement = readSiteAnnouncement(formData);
-    if (!announcement) return new Response(`Elige el estado del aviso y escribe un mensaje de hasta ${SITE_ANNOUNCEMENT_LIMIT} caracteres para publicarlo.`, { status: 400 });
+    if (!announcement) return new Response(`Revisa el estado y la velocidad del aviso. Para mostrarlo, escribe un mensaje de hasta ${SITE_ANNOUNCEMENT_LIMIT} caracteres.`, { status: 400 });
     set("site_announcement_enabled", announcement.enabled);
     set("site_announcement_message", announcement.text);
+    if (announcement.speed) set("site_announcement_speed", announcement.speed);
   }
   for(const layout of ["classic","compact"] as const){
     const key=`home_content_${layout}`;if(!formData.has(key))continue;

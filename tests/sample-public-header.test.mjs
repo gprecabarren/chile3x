@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import * as React from 'react';
 import ts from 'typescript';
+import {readSiteAnnouncementSpeed} from '../lib/site-announcement.ts';
 
 test('public header has one +18 strip and sample previews avoid private reads', async () => {
   const source=await readFile(new URL('../app/directorio/_components.tsx',import.meta.url),'utf8');
@@ -14,7 +15,7 @@ test('public header has one +18 strip and sample previews avoid private reads', 
   let preview=true, announcementEnabled='enabled';
   const message='Aviso de prueba';
   const ageText='Este sitio está destinado exclusivamente a personas mayores de edad.';
-  globalThis.__sampleHeaderFixture={React,cookies:()=>preview?forbidden():{get:()=>undefined},getSiteSettings:async()=>({sponsors_enabled:'disabled',site_announcement_enabled:announcementEnabled,site_announcement_message:message}),getUserSessionCookieName:()=> 'user',getSessionCookieName:()=> 'admin',getCurrentUser:forbidden,getCurrentAdmin:forbidden,countUnreadMessages:forbidden,countPendingReceivedReviews:forbidden,ADMIN_ACCESS_LABELS:{},Link:'test-link',Image:'test-image',NavLink:'test-nav-link',ActionButton:'test-action-button',PublicMobileMenu:'test-mobile-menu',PublicSiteAnnouncement:'test-announcement',PresenceHeartbeat:'test-presence',MessageNotifications:'test-notifications',UnreadMessagesNotice:'test-unread',PendingReviewsNotice:'test-pending',getPortalContacts:()=>[{key:'whatsapp',href:'https://example.invalid/contact',label:'Contacto de prueba',external:true}],PortalWhatsappLink:'test-tracked-contact',PortalContactIcon:'test-contact-icon'};
+  globalThis.__sampleHeaderFixture={React,cookies:()=>preview?forbidden():{get:()=>undefined},getSiteSettings:async()=>({sponsors_enabled:'disabled',site_announcement_enabled:announcementEnabled,site_announcement_message:message,site_announcement_speed:'slow'}),readSiteAnnouncementSpeed,getUserSessionCookieName:()=> 'user',getSessionCookieName:()=> 'admin',getCurrentUser:forbidden,getCurrentAdmin:forbidden,countUnreadMessages:forbidden,countPendingReceivedReviews:forbidden,ADMIN_ACCESS_LABELS:{},Link:'test-link',Image:'test-image',NavLink:'test-nav-link',ActionButton:'test-action-button',PublicMobileMenu:'test-mobile-menu',PublicSiteAnnouncement:'test-announcement',PresenceHeartbeat:'test-presence',MessageNotifications:'test-notifications',UnreadMessagesNotice:'test-unread',PendingReviewsNotice:'test-pending',getPortalContacts:()=>[{key:'whatsapp',href:'https://example.invalid/contact',label:'Contacto de prueba',external:true}],PortalWhatsappLink:'test-tracked-contact',PortalContactIcon:'test-contact-icon'};
   try {
     const keys=Object.keys(globalThis.__sampleHeaderFixture).join(',');
     const {outputText}=ts.transpileModule(`const {${keys}}=globalThis.__sampleHeaderFixture;\n${header}\n${contacts}`,{compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ESNext,jsx:ts.JsxEmit.React}});
@@ -42,6 +43,7 @@ test('public header has one +18 strip and sample previews avoid private reads', 
     assert.equal(strips[0].props.children[0].props.children,'+18');
     assert.equal(strips[0].props.children[1].type,'test-announcement');
     assert.equal(strips[0].props.children[1].props.message,message);
+    assert.equal(strips[0].props.children[1].props.speed,'slow');
     announcementEnabled='disabled';
     elements.length=0;
     walk(await component.PublicHeader({}));

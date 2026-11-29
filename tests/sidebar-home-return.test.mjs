@@ -4,13 +4,14 @@ import {readFile} from 'node:fs/promises';
 
 const source=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
 
-test('both sidebars put Resumen in the head and leave the homepage link in the toolbar',async()=>{
+test('both sidebars put Resumen first inside the menu and leave the homepage link in the toolbar',async()=>{
  for(const panel of ['admin','mi-cuenta']){
   const component=await source(`app/${panel}/_components.tsx`);
   const workspace=await source(panel==='admin'?'app/admin/AdminWorkspace.tsx':'app/mi-cuenta/AccountWorkspace.tsx');
   assert.match(component,/const overview = \{ href: "\/(?:admin|mi-cuenta)", label: "Resumen"/);
-  assert.match(component,/overview=\{<\w+ className="panel-sidebar-summary" href=\{overview.href\}/);
-  assert.match(workspace,/-sidebar-head">\{overview\}/);
+  assert.match(component,/overview=\{<\w+ href=\{overview.href\}/);
+  assert.match(workspace,/<nav className="panel-sidebar-navigation [^"]+"[^>]*>\s*<div className="panel-sidebar-leading">\{overview\}/);
+  assert.match(workspace,/<div className="panel-sidebar-links">\{navigation\}<\/div>\s*<\/nav>/);
   assert.doesNotMatch(component,/sidebar-return-site/);
   assert.match(workspace,/-mobile-toggle"[^\n]+\r?\n\s*<PanelSectionSearch entries=\{searchEntries\} \/>\r?\n\s*<div className="(?:admin|account)-toolbar-brand"/);
  }
@@ -19,7 +20,7 @@ test('both sidebars put Resumen in the head and leave the homepage link in the t
  assert.match(tools,/<ActionIcon name="back" \/><span>Volver a la página principal<\/span>/);
 });
 
-test('both sidebar footers omit initial avatars, enlarge identity text and compact the home-link area',async()=>{
+test('both sidebar footers omit initial avatars and enlarge identity text',async()=>{
  for(const panel of ['admin','mi-cuenta']){
   const component=await source(`app/${panel}/_components.tsx`);
   const identity=component.match(/const identity\s*=([^;]+);/)?.[1];assert.ok(identity);
@@ -27,9 +28,16 @@ test('both sidebar footers omit initial avatars, enlarge identity text and compa
   assert.match(identity,/<strong/);assert.match(identity,/<small/);
  }
  const css=await source('app/modern-controls.css');
- assert.match(css,/\.admin-workspace \.admin-sidebar-head,\.account-workspace \.account-sidebar-head \{ min-height:60px; padding:8px 14px; \}/);
  assert.match(css,/sidebar-identity strong \{ font-size:14px; line-height:1.5; \}/);
  assert.match(css,/sidebar-identity small \{ font-size:12px; line-height:1.5; \}/);
+});
+
+test('Resumen uses the other links’ styles and stays visible as the links scroll',async()=>{
+ const [shared,admin,account]=await Promise.all(['app/modern-controls.css','app/admin/admin-workspace.css','app/mi-cuenta/account-workspace.css'].map(source));
+ assert.match(shared,/\.panel-sidebar-leading \{[^}]*flex:0 0 auto/);
+ assert.match(shared,/\.panel-sidebar-links \{[^}]*min-height:0/);
+ assert.match(shared,/\.panel-sidebar-navigation :is\(\.panel-sidebar-leading,\.panel-sidebar-links\) \{[^}]*overflow-y:auto;[^}]*scrollbar-gutter:stable/);
+ for (const sheet of [admin,account]) assert.match(sheet,/\.\w+-sidebar-navigation :is\(\.panel-sidebar-leading,\.panel-sidebar-links\) > a \{[^}]*min-height:44px/);
 });
 
 test('shared toolbar return link wraps on narrow screens and retains the icon and touch target',async()=>{

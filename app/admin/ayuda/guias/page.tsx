@@ -5,6 +5,7 @@ import { getDb } from "@/db";
 import { helpGuides } from "@/db/schema";
 import { getCurrentAdmin } from "@/lib/auth";
 import { ADMIN_CAPABILITY_LABELS, adminHasCapability } from "@/lib/admin-permissions";
+import { currentStockHelpGuide } from "@/lib/help-guide-defaults";
 import { AdminPageHeading, AdminShell } from "../../_components";
 import { privatePageMetadata } from "@/lib/seo";
 import { GuideForm } from "./GuideForm";
@@ -16,7 +17,8 @@ export default async function HelpGuidesPage({searchParams}:{searchParams:Promis
  if(!adminHasCapability(admin,'settings.manage'))redirect('/admin');
  const params=await searchParams;
  const guides=await (await getDb()).select().from(helpGuides).orderBy(asc(helpGuides.audience),asc(helpGuides.category),asc(helpGuides.title)).limit(300);
- const guide=guides.find(item=>item.id===params.id);
+ const selected=guides.find(item=>item.id===params.id);
+ const guide=selected?currentStockHelpGuide(selected):undefined;
  const arrayText=(value:string|undefined,separator:string)=>{try{const items=JSON.parse(value??'[]');return Array.isArray(items)?items.join(separator):'';}catch{return '';}};
  return <AdminShell user={admin}><div className="admin-content"><AdminPageHeading eyebrow="AYUDA · GUÍAS" title="Administrar guías" description="Crea, modifica, publica o retira guías. La audiencia determina qué información puede recibir cada panel. Eliminar retira una guía sin perder la opción de restaurarla." backHref="/admin/ayuda" />
   {params.notice&&<p className="account-success" role="status">La operación de la guía se completó.</p>}

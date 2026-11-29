@@ -1,30 +1,12 @@
 "use client";
 
 import { useId, useRef, useState } from "react";
-import { normalizeHelpQuery } from "@/lib/help-search";
+import { searchPanelSections, type PanelSearchEntry } from "@/lib/help-search";
 import { ActionAnchor, ActionButton } from "./ActionButton";
 import { ActionIcon } from "./ActionIcon";
 import "./panel-section-search.css";
 
-export type PanelSearchEntry = {
-  href: string;
-  label: string;
-  keywords?: readonly string[];
-};
-
-function searchEntries(entries: readonly PanelSearchEntry[], query: string) {
-  const normalized = normalizeHelpQuery(query);
-  if (!normalized) return entries;
-
-  const words = normalized.split(" ");
-  return entries.flatMap(entry => {
-    const label = normalizeHelpQuery(entry.label);
-    const searchText = normalizeHelpQuery([entry.label, ...(entry.keywords ?? [])].join(" "));
-    if (!words.every(word => searchText.includes(word))) return [];
-    const score = label === normalized ? 3 : label.startsWith(normalized) ? 2 : label.includes(normalized) ? 1 : 0;
-    return [{ entry, score }];
-  }).sort((a, b) => b.score - a.score).map(({ entry }) => entry);
-}
+export type { PanelSearchEntry } from "@/lib/help-search";
 
 export function PanelSectionSearch({ entries }: { entries: readonly PanelSearchEntry[] }) {
   const id = useId();
@@ -32,7 +14,7 @@ export function PanelSectionSearch({ entries }: { entries: readonly PanelSearchE
   const input = useRef<HTMLInputElement>(null);
   const firstResult = useRef<HTMLAnchorElement>(null);
   const [query, setQuery] = useState("");
-  const results = searchEntries(entries, query);
+  const results = searchPanelSections(entries, query);
 
   function openSearch() {
     dialog.current?.showModal();
@@ -76,14 +58,14 @@ export function PanelSectionSearch({ entries }: { entries: readonly PanelSearchE
           </ActionButton>
         </div>
         <div role="search" aria-label="Secciones del panel">
-          <label className="sr-only" htmlFor={id + "-query"}>Buscar por nombre de sección</label>
+          <label className="sr-only" htmlFor={id + "-query"}>Buscar por sección o tarea</label>
           <input
             ref={input}
             id={id + "-query"}
             type="search"
             autoComplete="off"
-            maxLength={100}
-            placeholder="Ej. Anuncios o notificaciones"
+            maxLength={180}
+            placeholder="Ej. Cambiar mi contraseña"
             value={query}
             onChange={event => setQuery(event.target.value)}
             onKeyDown={event => {
@@ -101,7 +83,15 @@ export function PanelSectionSearch({ entries }: { entries: readonly PanelSearchE
         </div>
         {results.length ? <>
           <p className="sr-only" role="status">{results.length === 1 ? "Una sección encontrada" : `${results.length} secciones encontradas`}</p>
-          <ul className="panel-search-results">
+          <ul className="panel-search-results" onKeyDown={event => {
+            if (event.nativeEvent.isComposing || (event.key !== "ArrowDown" && event.key !== "ArrowUp")) return;
+            const links = Array.from(event.currentTarget.querySelectorAll("a"));
+            const focused = links.findIndex(link => link === document.activeElement);
+            if (focused < 0) return;
+            event.preventDefault();
+            if (event.key === "ArrowUp") (links[focused - 1] ?? input.current)?.focus();
+            else links[focused + 1]?.focus();
+          }}>
             {results.map((entry, index) => <li key={entry.href}>
               <ActionAnchor href={entry.href} ref={index === 0 ? firstResult : undefined} onClick={event => {
                 if (event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) closeSearch();

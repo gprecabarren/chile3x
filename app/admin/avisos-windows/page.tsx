@@ -16,7 +16,7 @@ export default async function Page() {
   if (!admin) redirect("/api/auth/github/start?return_to=" + WINDOWS_PUSH_SETTINGS);
   if (!mobilePushSections(admin).length) redirect("/admin/acceso-denegado?reason=permission");
   return <AdminShell user={admin}><div className="admin-content">
-    <AdminPageHeading eyebrow="ADMINISTRACIÓN" title="Avisos en Windows" description="Recibe notificaciones en un equipo Windows desde la bandeja del sistema." backHref="/admin/avisos-moviles" />
+    <AdminPageHeading eyebrow="ADMINISTRACIÓN" title="Avisos en Windows" description="Instala Chile3X como app web o administra la aplicación de escritorio que ya tienes." backHref="/admin/avisos-moviles" />
     <WindowsPushSettings />
   </div></AdminShell>;
 }

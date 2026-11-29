@@ -27,6 +27,7 @@ import { MessageNotifications, PendingReviewsNotice, UnreadMessagesNotice } from
 import { countPendingReceivedReviews } from "@/lib/profile-interactions";
 import { PublicNavigationLink as NavLink } from "./PublicNavigationLink";
 import { PublicSiteAnnouncement } from "./PublicSiteAnnouncement";
+import { readSiteAnnouncementSpeed } from "@/lib/site-announcement";
 
 const visualTone = ["rose", "violet", "blue", "amber", "teal", "plum"];
 const priceFormatter = new Intl.NumberFormat("es-CL");
@@ -81,7 +82,7 @@ export async function PublicHeader({ coverageHref = "/#cobertura", preview = fal
     <>
       <div className="age-strip">
         <span>+18</span>
-        {announcement ? <PublicSiteAnnouncement message={announcement} /> : "Este sitio está destinado exclusivamente a personas mayores de edad."}
+        {announcement ? <PublicSiteAnnouncement message={announcement} speed={readSiteAnnouncementSpeed(settings.site_announcement_speed)} /> : "Este sitio está destinado exclusivamente a personas mayores de edad."}
       </div>
       <header className={`site-header public-header${hasAnySession ? " has-session" : ""}`}>
         <Link className="brand" href="/" aria-label="Chile3X, inicio"><Image src="/assets/chile3x-logo-primary-320-20260923.webp" alt="Chile3X" width={320} height={112} priority unoptimized /></Link>

@@ -70,8 +70,10 @@ export function AccountWorkspace({ overview, toolbarBrand, navigation, searchEnt
   return <div className={`account-workspace${collapsed ? " is-desktop-collapsed" : ""}${mobileOpen ? " is-mobile-open" : ""}`}>
     {mobileOpen && <ActionButton className="account-sidebar-backdrop" aria-label="Cerrar menú de mi cuenta" type="button" onClick={() => setMobileOpen(false)} />}
     <aside className="account-sidebar" id="account-sidebar" ref={sidebar} role={mobileOpen ? "dialog" : undefined} aria-modal={mobileOpen || undefined} aria-label="Menú de mi cuenta" inert={collapsed && !mobileOpen || undefined} onClick={event => { if (event.target instanceof Element && event.target.closest("a[href]")) setMobileOpen(false); }}>
-      <div className="account-sidebar-head">{overview}<ActionButton className="account-drawer-close" type="button" ref={closeButton} aria-label="Cerrar menú de mi cuenta" onClick={() => setMobileOpen(false)}>×</ActionButton></div>
-      <div className="account-sidebar-navigation">{navigation}</div>
+      <nav className="panel-sidebar-navigation account-sidebar-navigation" aria-label="Navegación de cuenta">
+        <div className="panel-sidebar-leading">{overview}<ActionButton className="account-drawer-close" type="button" ref={closeButton} aria-label="Cerrar menú de mi cuenta" onClick={() => setMobileOpen(false)}>×</ActionButton></div>
+        <div className="panel-sidebar-links">{navigation}</div>
+      </nav>
       <footer className="account-sidebar-footer">{identity}</footer>
     </aside>
     <main className="account-root" inert={mobileOpen || undefined}>

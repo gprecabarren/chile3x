@@ -1,7 +1,7 @@
 import { getDb } from "@/db";
 import { siteSettings } from "@/db/schema";
 import {publicSiteOrigin} from "./public-site-url";
-import { DEFAULT_SITE_ANNOUNCEMENT } from "./site-announcement";
+import { DEFAULT_SITE_ANNOUNCEMENT, DEFAULT_SITE_ANNOUNCEMENT_SPEED } from "./site-announcement";
 import { cache } from "react";
 
 export const siteSettingDefaults = {
@@ -11,6 +11,7 @@ export const siteSettingDefaults = {
   maintenance_mode: "disabled",
   site_announcement_enabled: "disabled",
   site_announcement_message: DEFAULT_SITE_ANNOUNCEMENT,
+  site_announcement_speed: DEFAULT_SITE_ANNOUNCEMENT_SPEED,
   home_layout: "classic",
   home_content_classic: "",
   home_content_compact: "",

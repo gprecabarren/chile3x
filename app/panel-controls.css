@@ -39,7 +39,7 @@
   font-size:var(--panel-label-size); line-height:1.5;
 }
 :is(.admin-workspace,.account-workspace) :is(.admin-content,.account-content) :is(th,td) { font-size:var(--panel-secondary-size); line-height:1.6; }
-:is(.admin-workspace,.account-workspace) :is(.admin-sidebar-navigation,.account-sidebar-navigation) nav small { font-size:12px; line-height:1.5; }
+:is(.admin-workspace,.account-workspace) .panel-sidebar-navigation small { font-size:12px; line-height:1.5; }
 :is(.admin-workspace,.account-workspace) :is(.admin-sidebar-identity,.account-sidebar-identity) small { font-size:13px; line-height:1.5; }
 :is(.admin-workspace,.account-workspace) :is(.admin-sidebar-footer,.account-sidebar-footer) button { font-size:14px; line-height:1.5; }
 .account-workspace .account-sidebar .account-legal-links :is(summary,a) { font-size:14px; line-height:1.5; }
@@ -93,7 +93,7 @@
 :is(.admin-workspace,.account-workspace) :is(.admin-content,.account-content) :is(input,select,textarea):focus-visible { outline:2px solid #9fcaff; outline-offset:3px; }
 :is(.admin-workspace,.account-workspace) :is(.admin-content,.account-content) :is(input,select,textarea):is([aria-invalid="true"],:user-invalid) { border-color:#f69baa !important; }
 :is(.admin-workspace,.account-workspace) :is(.admin-content,.account-content) :is(input,select,textarea):disabled { cursor:not-allowed; }
-:is(.admin-workspace,.account-workspace) :is(.admin-sidebar-navigation,.account-sidebar-navigation) nav a { font-size:14px; }
+:is(.admin-workspace,.account-workspace) .panel-sidebar-navigation a { font-size:14px; }
 .admin-workspace .admin-account-card-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; }
 .admin-workspace .admin-account-card-actions > .button,.admin-workspace .admin-account-card-actions > form { flex:0 1 auto; width:auto; }
 .admin-workspace .admin-account-card-actions .button { width:auto; min-height:44px; height:auto; padding:10px 16px; border-radius:var(--corner-10); }

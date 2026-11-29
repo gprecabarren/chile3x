@@ -2,21 +2,18 @@
 .admin-workspace { --admin-sidebar-width:256px; min-height:100dvh; background:#090c14; }
 .admin-workspace .admin-root { min-width:0; width:calc(100% - var(--admin-sidebar-width)); margin-left:var(--admin-sidebar-width); }
 .admin-sidebar { position:fixed; z-index:1100; inset:0 auto 0 0; width:var(--admin-sidebar-width); height:100dvh; display:flex; flex-direction:column; border-right:1px solid #303849; color:#e3e8f3; background:linear-gradient(180deg,#121724,#0c111c); }
-.admin-sidebar-head { display:flex; align-items:center; gap:8px; flex:0 0 auto; min-height:76px; padding:18px 16px; border-bottom:1px solid #293243; }
 .admin-sidebar-brand { display:flex; flex:1 1 auto; flex-wrap:wrap; align-items:center; gap:8px; min-width:0; }
 .admin-sidebar-brand > a:first-child { display:flex; flex:0 0 auto; min-width:0; }
 .admin-sidebar-brand .official-chile3x-logo { width:124px; height:auto; }
 .admin-sidebar-brand .admin-home-link { display:grid; flex:0 0 auto; place-items:center; min-height:36px; padding:7px 8px; border:1px solid #8c4650; border-radius:var(--corner-7); color:#ffd0d4; background:#351c25; font-size:10px; font-weight:800; letter-spacing:.04em; white-space:nowrap; text-decoration:none; }
-.admin-sidebar-navigation { flex:1 1 auto; min-height:0; padding:18px 12px; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; scrollbar-color:#536078 transparent; }
-.admin-sidebar-navigation nav { display:grid; gap:5px; margin:0; }
-.admin-sidebar :is(nav,.admin-sidebar-head) > a { display:flex; align-items:center; gap:12px; min-height:44px; padding:11px 12px; border:1px solid transparent; border-radius:var(--corner-8); color:#bec9dc; font-size:13px; font-weight:600; text-decoration:none; line-height:1.4; }
-.admin-sidebar :is(nav,.admin-sidebar-head) > a > svg { flex:0 0 19px; width:19px; height:19px; }
-.admin-sidebar :is(nav,.admin-sidebar-head) > a > span { flex:1; min-width:0; display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
-.admin-sidebar-navigation nav a small { color:#a8b4c7; font-size:10px; font-weight:400; }
-@media(hover:hover) and (pointer:fine) { .admin-sidebar :is(nav,.admin-sidebar-head) > a:hover:not(.is-current) { color:#fff; background:#171f2d; border-color:#303d50; } }
-.admin-sidebar :is(nav,.admin-sidebar-head) > a.is-current { border-color:#526078; color:#fff; background:#263145; }
-.admin-sidebar :is(nav,.admin-sidebar-head) > a.is-current svg { color:#d5dfed; }
-.admin-sidebar-navigation nav a b { min-width:20px; padding:2px 6px; border-radius:99px; color:#fff; background:#c91720; font-size:10px; text-align:center; }
+.admin-sidebar-navigation :is(.panel-sidebar-leading,.panel-sidebar-links) > a { display:flex; align-items:center; gap:12px; min-height:44px; padding:11px 12px; border:1px solid transparent; border-radius:var(--corner-8); color:#bec9dc; font-size:13px; font-weight:600; text-decoration:none; line-height:1.4; }
+.admin-sidebar-navigation a > svg { flex:0 0 19px; width:19px; height:19px; }
+.admin-sidebar-navigation a > span { flex:1; min-width:0; display:flex; align-items:center; flex-wrap:wrap; gap:6px; }
+.admin-sidebar-navigation a small { color:#a8b4c7; font-size:10px; font-weight:400; }
+@media(hover:hover) and (pointer:fine) { .admin-sidebar-navigation :is(.panel-sidebar-leading,.panel-sidebar-links) > a:hover:not(.is-current) { color:#fff; background:#171f2d; border-color:#303d50; } }
+.admin-sidebar-navigation a.is-current { border-color:#526078; color:#fff; background:#263145; }
+.admin-sidebar-navigation a.is-current svg { color:#d5dfed; }
+.admin-sidebar-navigation a b { min-width:20px; padding:2px 6px; border-radius:99px; color:#fff; background:#c91720; font-size:10px; text-align:center; }
 .admin-sidebar-footer { display:block; flex:0 0 auto; min-width:0; padding:16px; border-top:1px solid #293243; background:#0c101a; }
 .admin-sidebar-identity { display:flex; align-items:center; gap:11px; min-width:0; margin-bottom:14px; }
 .admin-sidebar-identity > div { min-width:0; }
@@ -54,8 +51,6 @@
  .admin-toolbar .admin-mobile-toggle,.admin-toolbar-brand,.admin-drawer-close { display:flex; }
  .admin-toolbar .admin-desktop-toggle,.admin-toolbar-label { display:none; }
  .admin-drawer-close { margin-left:auto; align-items:center; justify-content:center; font-size:26px; line-height:1; }
- .admin-sidebar-head .admin-sidebar-brand { gap:10px; }
- .admin-sidebar-head .official-chile3x-logo { width:110px; }
  .admin-workspace .admin-heading { flex-wrap:wrap; }
 }
 @media(max-width:620px){

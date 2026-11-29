@@ -9,7 +9,7 @@ test('admin navigation keeps permissions on the server and does not replace norm
  assert.match(shell,/className="admin-home-link" href="\/admin"/);
  assert.match(shell,/href: "\/admin\/correos", label: "Historial correos"[^\n]+visible: canViewEmailHistory\(user\)/);
  assert.match(shell,/aria-label="Ir al resumen de administración">ADMINISTRADOR<\/a>/);
- assert.match(shell,/overview=\{<AdminSidebarLink className="panel-sidebar-summary" href=\{overview.href\}/);
+ assert.match(shell,/overview=\{<AdminSidebarLink href=\{overview.href\}/);
  assert.match(shell,/searchEntries=\{searchEntries\}/);
  assert.doesNotMatch(shell,/sidebar-return-site/);
  assert.doesNotMatch(shell,/OfficialChile3xLogo/);
@@ -18,7 +18,7 @@ test('admin navigation keeps permissions on the server and does not replace norm
 });
 test('mobile drawer has keyboard focus containment, Escape/overlay closure and background isolation',()=>{
  const text=source('app/admin/AdminWorkspace.tsx');assert.match(text,/aria-modal/);assert.match(text,/inert=\{mobileOpen/);assert.match(text,/event.key==='Escape'/);assert.match(text,/event.key!=='Tab'/);assert.match(text,/previousOverflow/);assert.match(text,/returnFocusTarget\?\.focus/);assert.match(text,/closest\('a\[href\]'\)/);
- const css=source('app/admin/admin-workspace.css');assert.match(css,/min-height:44px/);assert.match(css,/height:100dvh/);assert.match(css,/overflow-y:auto/);assert.match(css,/max-width:1099px/);assert.match(css,/min\(300px,calc\(100vw - 40px\)\)/);
+ const css=source('app/admin/admin-workspace.css');assert.match(css,/min-height:44px/);assert.match(css,/height:100dvh/);assert.match(css,/max-width:1099px/);assert.match(css,/min\(300px,calc\(100vw - 40px\)\)/);
 });
 test('admin sidebar links keep active styling and navigate even if client routing stalls',()=>{
  const text=source('app/admin/AdminSidebarLink.tsx');

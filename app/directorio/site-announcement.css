@@ -5,9 +5,6 @@
   min-width: 0;
 }
 
-.site-announcement[data-speed="slow"] { --site-announcement-rate: 28; }
-.site-announcement[data-speed="fast"] { --site-announcement-rate: 60; }
-
 :root body .age-strip .site-announcement .site-announcement-viewport {
   display: block;
   width: 100%;
@@ -53,7 +50,7 @@
   width: max-content;
   white-space: nowrap;
   animation: site-announcement-roll linear infinite;
-  animation-duration: calc((var(--site-announcement-text-width) + var(--site-announcement-gap)) / var(--site-announcement-rate) * 1s);
+  animation-duration: calc((var(--site-announcement-text-width) + var(--site-announcement-gap)) / (var(--site-announcement-rate) * var(--site-announcement-speed)) * 1s);
 }
 
 @keyframes site-announcement-roll {

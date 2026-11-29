@@ -43,7 +43,7 @@ test('public header has one +18 strip and sample previews avoid private reads', 
     assert.equal(strips[0].props.children[0].props.children,'+18');
     assert.equal(strips[0].props.children[1].type,'test-announcement');
     assert.equal(strips[0].props.children[1].props.message,message);
-    assert.equal(strips[0].props.children[1].props.speed,'slow');
+    assert.equal(strips[0].props.children[1].props.speed,'0.5');
     announcementEnabled='disabled';
     elements.length=0;
     walk(await component.PublicHeader({}));

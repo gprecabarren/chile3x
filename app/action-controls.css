@@ -83,7 +83,7 @@ button > .action-icon, a > .action-icon { max-width:1.15em; max-height:1.15em; }
  .admin-workspace .admin-account-cards { grid-template-columns:minmax(0,1fr); }
 }
 @media(max-width:620px) {
- .account-workspace .account-root .account-toolbar { display:grid; grid-template-columns:42px 42px minmax(0,1fr) auto; gap:9px 10px; }
+ .account-workspace .account-root .account-toolbar { display:grid; grid-template-columns:42px 42px minmax(0,1fr) auto; row-gap:9px; }
  .account-workspace .account-toolbar .account-toolbar-brand { grid-column:3; grid-row:1; justify-self:start; }
  .account-toolbar .account-toolbar-stories { grid-column:1/-1; grid-row:2; width:100%; min-height:40px; margin:0; padding:9px; font-size:12px; }
  .account-workspace .account-toolbar .account-view-site { grid-column:4; grid-row:1; justify-self:end; }

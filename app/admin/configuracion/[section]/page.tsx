@@ -19,7 +19,7 @@ import "../mail-settings.css";
 import "../../contenido/content-editor.css";
 import { currentRevision } from "@/lib/collaboration";
 import { ReviewScope } from "@/app/admin/ReviewScope";
-import { readSiteAnnouncementSpeed, SITE_ANNOUNCEMENT_LIMIT, SITE_ANNOUNCEMENT_SPEED_LABELS } from "@/lib/site-announcement";
+import { readSiteAnnouncementSpeed, SITE_ANNOUNCEMENT_LIMIT, SITE_ANNOUNCEMENT_SPEEDS } from "@/lib/site-announcement";
 
 const sectionDetails = {
   operacion: { eyebrow: "OPERACIÓN", title: "Publicaciones y mantenimiento", description: "Controles del flujo diario y la disponibilidad del directorio." },
@@ -68,16 +68,15 @@ export default async function AdminSettingsSectionPage({ params, searchParams, c
     {name === "contenido" && <p className="content-editing-notice content-tone-content"><strong>Textos visibles de FAQ y reglas.</strong> Aquí cambias preguntas, respuestas y reglas. Sus títulos para buscadores e indexación están en «SEO por página».</p>}
     <form action={name === "correo" ? "/api/admin/email-settings" : name === "x" ? "/api/admin/x-settings" : "/api/admin/settings"} method="post" className="admin-settings-form admin-settings-page-form"><input type="hidden" name="return_to" value={returnTo} />
       {name === "correo" && <MailSettingsFields values={values} />}
-      {name === "aviso-publico" && <section className="admin-settings-section">
-        <div><h2>Franja +18</h2><span>El símbolo +18 permanece visible. Si el aviso no cabe en una línea, se desplaza. Al tocar el texto, se abre completo.</span></div>
+      {name === "aviso-publico" && <section className="admin-settings-section" aria-label="Ajustes del aviso">
         <div className="admin-settings-grid">
           <label>Texto de la franja<select name="site_announcement_enabled" defaultValue={values.site_announcement_enabled}>
             <option value="disabled">Mostrar texto habitual de mayoría de edad</option>
             <option value="enabled">Mostrar aviso personalizado</option>
           </select></label>
           <label>Velocidad del aviso<select name="site_announcement_speed" defaultValue={readSiteAnnouncementSpeed(values.site_announcement_speed)}>
-            {Object.entries(SITE_ANNOUNCEMENT_SPEED_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
-          </select><small>El desplazamiento es más lento en celular para facilitar la lectura.</small></label>
+            {SITE_ANNOUNCEMENT_SPEEDS.map(speed => <option key={speed} value={speed}>{speed}×</option>)}
+          </select><small>1.0× es la velocidad normal.</small></label>
           <label className="admin-field-full">Mensaje del aviso<textarea name="site_announcement_message" defaultValue={values.site_announcement_message} maxLength={SITE_ANNOUNCEMENT_LIMIT} rows={3} />
             <small>Hasta {SITE_ANNOUNCEMENT_LIMIT} caracteres. La recepción de nuevos anuncios se configura en Operación.</small>
           </label>

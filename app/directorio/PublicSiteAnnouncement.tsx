@@ -40,7 +40,8 @@ export function PublicSiteAnnouncement({ message, speed }: { message: string; sp
     {moving && <span className="site-announcement-copy" aria-hidden="true">{message}</span>}
   </span>;
 
-  return <div className="site-announcement" role="region" aria-label="Aviso del sitio" data-speed={speed} ref={content}>
+  return <div className="site-announcement" role="region" aria-label="Aviso del sitio" data-speed={speed}
+    style={{ "--site-announcement-speed": speed } as CSSProperties} ref={content}>
     <span className="site-announcement-measure-frame" aria-hidden="true">
       <span className="site-announcement-measure" ref={measure}>{message}</span>
     </span>

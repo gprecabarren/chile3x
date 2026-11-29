@@ -25,17 +25,17 @@ test("the announcement can be disabled or published with a complete bounded mess
   assert.equal(readSiteAnnouncement(ambiguous), null);
 });
 
-test("the announcement accepts only one finite speed and defaults existing settings to normal", () => {
-  assert.equal(readSiteAnnouncementSpeed(undefined), "normal");
-  assert.equal(readSiteAnnouncementSpeed("unexpected"), "normal");
-  for (const speed of ["slow", "normal", "fast"]) {
+test("the announcement accepts all eight speed multipliers and defaults to 1.0", () => {
+  assert.equal(readSiteAnnouncementSpeed(undefined), "1.0");
+  assert.equal(readSiteAnnouncementSpeed("unexpected"), "1.0");
+  for (const speed of ["0.25", "0.5", "1.0", "1.5", "1.72", "2.0", "2.25", "2.5"]) {
     const form = payload("enabled", "Aviso");
     form.set("site_announcement_speed", speed);
     assert.deepEqual(readSiteAnnouncement(form), { enabled: "enabled", text: "Aviso", speed });
     assert.equal(readSiteAnnouncementSpeed(speed), speed);
   }
   const form = payload("enabled", "Aviso");
-  form.set("site_announcement_speed", "1.5");
+  form.set("site_announcement_speed", "1.73");
   assert.equal(readSiteAnnouncement(form), null);
   form.set("site_announcement_speed", "slow");
   form.append("site_announcement_speed", "fast");
@@ -43,4 +43,13 @@ test("the announcement accepts only one finite speed and defaults existing setti
   const onlySpeed = new FormData();
   onlySpeed.set("site_announcement_speed", "fast");
   assert.equal(readSiteAnnouncement(onlySpeed), null);
+});
+
+test("saved settings and open forms with legacy speed names resolve to supported multipliers", () => {
+  for (const [old, speed] of [["slow", "0.5"], ["normal", "1.0"], ["fast", "1.5"]]) {
+    assert.equal(readSiteAnnouncementSpeed(old), speed);
+    const form = payload("enabled", "Aviso");
+    form.set("site_announcement_speed", old);
+    assert.equal(readSiteAnnouncement(form).speed, speed);
+  }
 });

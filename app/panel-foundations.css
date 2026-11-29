@@ -24,6 +24,7 @@ textarea { font-weight:400 !important; }
 .account-workspace :is(.account-empty,.profile-statistics-panel) { border-radius:var(--corner-12); }
 .admin-workspace .admin-content .admin-settings-page-form { width:100%; max-width:none; padding:0; border:0; background:transparent; gap:24px; }
 .admin-workspace .admin-settings-page-form > .admin-settings-section { margin:0; border-radius:var(--corner-12); }
+.admin-settings-section > .admin-settings-grid:only-child { margin-bottom:0; }
 .admin-workspace .admin-settings-page-form .admin-settings-grid { align-items:start; }
 .admin-workspace .admin-settings-page-form .admin-settings-grid label { align-content:start; min-width:0; font-size:13px; }
 .admin-workspace .admin-settings-page-form .admin-settings-grid :is(input:not([type="checkbox"],[type="radio"],[type="file"],[type="hidden"]),select) { box-sizing:border-box; min-width:0; height:46px; min-height:46px; border-radius:var(--corner-8); }

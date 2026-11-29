@@ -2,8 +2,6 @@
    larger action labels without letting them inflate the header's controls. */
 @media (max-width:860px) {
   .age-strip .site-announcement { --site-announcement-rate:22; }
-  .age-strip .site-announcement[data-speed="slow"] { --site-announcement-rate:15; }
-  .age-strip .site-announcement[data-speed="fast"] { --site-announcement-rate:34; }
 
   :root body :is(.account-toolbar,.admin-toolbar) > :is(.account-view-site,.admin-view-site) {
     gap:4px;

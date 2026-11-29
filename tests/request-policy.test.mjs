@@ -30,7 +30,13 @@ test("HTML cache is isolated by deployment and cannot collide with router payloa
 
 test("randomized directory documents bypass shared HTML on entry, filtering and pagination", () => {
   for(const path of ['/escorts','/escorts/concepcion','/escorts?categoria=contenido','/escorts/concepcion?orden=9231&pagina=2','/agencias','/arriendos']) assert.equal(publicCacheKey(request(path)),null,path);
-  for(const path of ['/','/perfil/example','/noticias','/faq']) assert.ok(publicCacheKey(request(path)),path);
+  for(const path of ['/','/noticias','/faq']) assert.ok(publicCacheKey(request(path)),path);
+});
+
+test('individual listings are always rechecked before anonymous rendering', () => {
+  for (const path of ['/perfil/@example', '/perfil/example', '/perfil/@example?return_to=%2Fescorts']) {
+    assert.equal(publicCacheKey(request(path)), null, path);
+  }
 });
 
 test("cookies, errors and non-document bodies never become shared cache entries", () => {

@@ -3,8 +3,8 @@ import { ActionButton } from "@/app/ActionButton";
 
 import { useEffect,useRef,useState,type ReactNode } from "react";
 import "./admin-workspace.css";
-import { PanelToolbarTools } from "@/app/PanelToolbarTools";
-import type { PanelSearchEntry } from "@/app/PanelSectionSearch";
+import { PanelHomeLink } from "@/app/PanelHomeLink";
+import { PanelSectionSearch, type PanelSearchEntry } from "@/app/PanelSectionSearch";
 import { useMobilePushAnchor } from "@/app/useMobilePushAnchor";
 
 export function AdminWorkspace({overview,toolbarBrand,navigation,searchEntries,identity,children}:{
@@ -41,8 +41,9 @@ export function AdminWorkspace({overview,toolbarBrand,navigation,searchEntries,i
    <header className="admin-toolbar">
     <ActionButton className="admin-desktop-toggle" type="button" aria-label={collapsed?'Expandir menú administrativo':'Contraer menú administrativo'} aria-expanded={!collapsed} aria-controls="admin-sidebar" onClick={()=>setCollapsed(value=>!value)}>{hamburger}</ActionButton>
     <ActionButton className="admin-mobile-toggle" type="button" ref={mobileToggle} aria-label="Abrir menú administrativo" aria-expanded={mobileOpen} aria-controls="admin-sidebar" onClick={()=>setMobileOpen(true)}>{hamburger}</ActionButton>
+    <PanelSectionSearch entries={searchEntries} />
     <div className="admin-toolbar-brand">{toolbarBrand}</div>
-    <PanelToolbarTools panel="admin" entries={searchEntries} />
+    <PanelHomeLink panel="admin" />
    </header>
    {children}
   </main>

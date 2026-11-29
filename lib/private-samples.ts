@@ -176,7 +176,7 @@ export async function createPrivateSample(form: FormData, admin: AdminUser) {
   const db = await getDb();
   const intakeId = String(form.get("intake_id") ?? "");
   const insert = db.insert(privateProfileSamples).values({ id, handle, provenance, displayName: s.displayName, formJson, createdBy: admin.id, expiresAt: SAMPLE_NO_EXPIRY_AT });
-  const audit = db.insert(adminAuditLogs).values({ id: `audit_${crypto.randomUUID()}`, actorUserId: admin.id, actorGithubLogin: admin.githubLogin, actorEmail: admin.email, actorName: admin.displayName, category: "profiles", action: "sample.create", entityType: "sample", entityId: id, entityLabel: s.displayName, summary: intakeId ? "Preparó una muestra privada desde una ficha recibida." : "Creó una muestra privada.", afterData: JSON.stringify({ handle, provenance, ...(intakeId ? { intakeId } : {}) }) });
+  const audit = db.insert(adminAuditLogs).values({ id: `audit_${crypto.randomUUID()}`, actorUserId: admin.id, actorGithubLogin: admin.githubLogin, actorEmail: admin.email, actorName: admin.displayName, category: "profiles", action: "sample.create", entityType: "sample", entityId: id, entityLabel: s.displayName, summary: intakeId ? "Preparó una muestra privada desde una ficha recibida." : "Creó una muestra privada.", afterData: JSON.stringify({ provenance, ...(intakeId ? { intakeId } : {}) }) });
   if (!intakeId) {
     await db.batch([insert, audit]);
     return id;

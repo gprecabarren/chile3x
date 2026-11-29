@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { createAppleAuthAttempt } from "@/lib/apple-auth-flow";
-import { safeAccountReturnTo } from "@/lib/auth";
+import { APPLE_AUTH_DURATION_SECONDS, createAppleAuthAttempt } from "@/lib/apple-auth-flow";
+import { safeAccountReturnTo, sessionCookieOptions } from "@/lib/auth";
+import { APPLE_ATTEMPT_COOKIE } from "@/lib/session-policy";
 import { getSiteSettings } from "@/lib/site-settings";
 
 export async function GET(request: NextRequest) {
@@ -31,6 +32,10 @@ export async function GET(request: NextRequest) {
   authorization.searchParams.set("scope", "name email");
   authorization.searchParams.set("state", attempt.state);
   authorization.searchParams.set("nonce", attempt.nonce);
-  return NextResponse.redirect(authorization, 302);
+  const response = NextResponse.redirect(authorization, 302);
+  // Apple's top-level form POST needs this cookie even though it is cross-site.
+  response.cookies.set({ name: APPLE_ATTEMPT_COOKIE, value: attempt.browserSecret, ...sessionCookieOptions(APPLE_AUTH_DURATION_SECONDS), sameSite: "none" });
+  response.headers.set("cache-control", "private, no-store");
+  return response;
 }
 

@@ -6,7 +6,7 @@ import { AdminPageHeading, AdminShell } from "../_components";
 
 const sections = [
   ["operacion", "Operación", "Apertura de perfiles, moderación, planes y modo mantenimiento."],
-  ["aviso-publico", "Aviso del sitio", "Publica un mensaje importante en la franja roja de la cabecera."],
+  ["aviso-publico", "Aviso del sitio", "Cambia el mensaje de la franja +18 de la cabecera pública."],
   ["google", "Google y medición", "Search Console y Google Analytics."],
   ["x", "Inicio con X", "Credenciales, estado y requisitos del acceso con X (Twitter)."],
   ["apple", "Inicio con Apple", "Credenciales, secretos y activación del acceso con Apple."],

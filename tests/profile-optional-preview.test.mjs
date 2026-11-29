@@ -93,3 +93,18 @@ test('private preview authorization is route-scoped and excluded from public ind
   const calls = directory.match(/getPublicProfiles\(\{[^}]*previewOwnerId[^}]*\}\)/g) ?? [];
   assert.equal(calls.length, 3, 'only handle/legacy/slug detail route passes preview ownership');
 });
+
+test('the listing detail uses specific administrative permissions for private data and controls', async () => {
+  const profile = await source('app/perfil/[slug]/page.tsx');
+  assert.match(profile, /canModerateProfile = adminHasCapability\(admin, "profiles.moderate"\)/);
+  assert.match(profile, /canModerateMedia = adminHasCapability\(admin, "media.moderate"\)/);
+  assert.match(profile, /canModerateReviews = adminHasCapability\(admin, "reviews.moderate"\)/);
+  assert.match(profile, /canViewPrivateDocuments = adminHasCapability\(admin, "private.view"\)/);
+  assert.match(profile, /getPublicProfileForRoute\(slug, \{\s*includeUnapproved: canModerateProfile,\s*viewerId: viewer\?\.id,\s*previewOwnerId: viewer\?\.id,\s*includePendingMedia: canModerateMedia/);
+  assert.match(profile, /getPublicProfiles\(\{ includeUnapproved: canModerateProfile/);
+  assert.match(profile, /canViewPrivateDocuments && profile.type === "escort" \? getVerificationDocuments\(profile.id\)/);
+  assert.match(profile, /getExclusiveContentForProfile\(profile.id, \{ viewerId: viewer\?\.id, isAdmin: canModerateMedia \}\)/);
+  assert.match(profile, /canModerateProfile && <div className="profile-admin-tools"/);
+  assert.match(profile, /canModerateMedia && <section className="profile-bulk-media-review"/);
+  assert.match(profile, /reviewManagementHref = canModerateReviews\s*\? `\/admin\/resenas/);
+});

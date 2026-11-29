@@ -75,12 +75,14 @@ export async function PublicHeader({ coverageHref = "/#cobertura", preview = fal
   const sessionSecondary = currentAdmin
     ? "Panel administrativo"
     : sessionUser ? "Panel de usuario" : "";
+  const announcement = !preview && settings.site_announcement_enabled === "enabled" ? settings.site_announcement_message.trim() : "";
 
   return (
     <>
-      <div className="age-strip"><span>+18</span>Este sitio está destinado exclusivamente a personas mayores de edad.</div>
-      {!preview && settings.site_announcement_enabled === "enabled" && settings.site_announcement_message.trim() &&
-        <PublicSiteAnnouncement message={settings.site_announcement_message} />}
+      <div className="age-strip">
+        <span>+18</span>
+        {announcement ? <PublicSiteAnnouncement message={announcement} /> : "Este sitio está destinado exclusivamente a personas mayores de edad."}
+      </div>
       <header className={`site-header public-header${hasAnySession ? " has-session" : ""}`}>
         <Link className="brand" href="/" aria-label="Chile3X, inicio"><Image src="/assets/chile3x-logo-primary-320-20260923.webp" alt="Chile3X" width={320} height={112} priority unoptimized /></Link>
         <div className="public-navigation-stack">

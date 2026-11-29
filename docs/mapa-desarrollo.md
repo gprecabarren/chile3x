@@ -37,6 +37,8 @@ flowchart LR
 
 La base usa React 19, convenciones App Router de Next 16 y compilación Vinext/Vite para Cloudflare. Versiones exactas en `package.json` y `pnpm-lock.yaml`; no asumir que corre en Vercel ni en un servidor Next tradicional.
 
+React, React DOM y ambos decodificadores Flight se mantienen en la misma versión, incluido el que trae el plugin RSC. Al compilar con Vite 8.1 se conserva el orden de inicialización de los módulos de servidor. `pnpm test` ejecuta solicitudes contra el Worker compilado para detectar fallos de arranque que el servidor de desarrollo no reproduce.
+
 `worker/index.ts` primero filtra probes, protege muestras, intercepta Telegram, resuelve conflictos de sesión, comprueba bloqueo de correo y limita multipart. Selecciona tema/diseño en servidor, consulta caché admisible, delega el render/API y aplica cabeceras. El optimizador de imágenes tiene una ruta específica; las fotos públicas de perfiles conservan sus originales según la política visual del proyecto.
 
 `db/index.ts` obtiene el binding `DB` y deduplica el cliente por petición. No añadir caché global de identidad ni pasar todo el esquema a Drizzle para activar consultas relacionales que no se usan.
@@ -60,6 +62,8 @@ Chrome de escritorio y Android pueden activar Web Push desde el navegador. En iO
 `app/api/auth` → `lib/auth.ts` y módulos del proveedor → `users`, identidades, tokens e intentos → cookie de sesión y preparación de contexto del navegador.
 
 La sesión pública y la administrativa se aíslan. `BrowserSessionSetup`, `BrowserSessionBoundary`, `worker/session-isolation.ts` y las políticas de sesión coordinan pestañas y conflictos; una cookie de navegador no sustituye una credencial. El acceso administrativo usa GitHub y su concesión vigente en D1. Google, Apple y X tienen contratos y configuración propios: revisar su política y estado antes de describirlos como habilitados.
+
+Google y Apple vinculan por coincidencia de correo solo cuando la cuenta local ya lo verificó. Apple exige que el navegador del callback conserve la prueba del intento que inició. El registro verifica los correos después de Turnstile. La recuperación consume el token de contraseña y revoca sesiones y enlaces de reactivación en una transacción. En cuentas provisionales también retira la identidad de X que pudo asociarse antes de verificar el correo.
 
 Desde la revisión del 28 de octubre, las invitaciones validan el formato de usuario/correo y consultan el perfil público de GitHub para comprobar que existe y es personal. Se reserva su ID estable. Esa consulta no demuestra la propiedad del correo: el callback sigue exigiendo el correo reservado entre los verificados de `/user/emails`. Solo el propietario protegido puede gestionar accesos y corregir el usuario de una invitación sin cuenta vinculada, conservando correo/nivel y registrando el cambio. Las identidades ya vinculadas no se reasignan. La recuperación tras rechazo ofrece `select_account=1`, que inicia OAuth con selector de cuenta; no altera permisos ni omite el estado de OAuth.
 
@@ -179,9 +183,11 @@ Restaurar un anuncio desde papelera conserva una autorización de Escort adicion
 
 La navegación y las capacidades de administración se consultan en `_components`, `admin-permissions` y `admin-content-navigation`. Sus editores cubren cuentas, anuncios, medios, reportes, noticias, asociados, contenido/SEO, documentos legales, configuración y otros módulos sujetos a flags.
 
-Los paneles de administración y cuenta tienen «Resumen» en la cabecera del menú lateral y una búsqueda en la barra superior. La búsqueda reutiliza los destinos que la sesión puede abrir y reconoce tildes y términos relacionados. Los enlaces laterales y los resultados usan navegación nativa del navegador para abrir la sección incluso si una solicitud del enrutador cliente queda pendiente. La app web instalada comparte estos paneles.
+Actividad solo consulta eventos de cuentas y muestras si la sesión tiene la capacidad correspondiente. Los eventos nuevos omiten el enlace de muestra y los valores personales modificados. Las vistas administrativas de anuncios, archivos y documentos requieren sus permisos específicos. Cada ficha de anuncio comprueba el estado vigente sin pasar por la caché compartida de HTML. Noticias sanea el HTML con un parser en la escritura y al consultar las entradas guardadas.
 
-`/admin/configuracion/aviso-publico` permite al propietario protegido configurar la franja roja de la cabecera pública. El estado y el mensaje viajan juntos por `/api/admin/settings`, quedan auditados y se guardan en `site_settings` con su revisión habitual, que actualiza la clave de caché pública. La franja viene oculta y deja listo un texto sugerido. Si se muestra, el texto se desplaza solo al superar el espacio disponible, con pausa manual y lectura estática para la preferencia de movimiento reducido. La recepción de anuncios se administra por separado en Operación.
+Los paneles de administración y cuenta tienen «Resumen» en la cabecera del menú lateral y una búsqueda junto al botón de menú a la izquierda de la barra superior. La búsqueda reutiliza los destinos que la sesión puede abrir y encuentra términos con o sin tildes. Los enlaces laterales y los resultados usan navegación nativa del navegador para abrir la sección incluso si una solicitud del enrutador cliente queda pendiente. La app web instalada comparte estos paneles.
+
+`/admin/configuracion/aviso-publico` permite al propietario protegido reemplazar el texto de la franja +18 de la cabecera pública. Se conserva el símbolo +18 y al desactivar el aviso vuelve el texto habitual. El estado y el mensaje viajan juntos por `/api/admin/settings`, quedan auditados y se guardan en `site_settings` con su revisión habitual, que actualiza la clave de caché pública. El texto personalizado se desplaza solo al superar el espacio disponible, con pausa manual y lectura estática para la preferencia de movimiento reducido. La recepción de anuncios se administra por separado en Operación.
 
 La coordinación de revisión de publicaciones vive dentro de cada tarjeta de anuncio. El buscador de cuentas anuncia los campos realmente consultados: correo, nombre, usuario, ciudad, teléfono, documento o país. El estado efectivo es una celda del resumen de cuenta, sin una columna alta independiente.
 

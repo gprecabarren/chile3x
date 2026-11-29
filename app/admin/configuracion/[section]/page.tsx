@@ -23,7 +23,7 @@ import { SITE_ANNOUNCEMENT_LIMIT } from "@/lib/site-announcement";
 
 const sectionDetails = {
   operacion: { eyebrow: "OPERACIÓN", title: "Publicaciones y mantenimiento", description: "Controles del flujo diario y la disponibilidad del directorio." },
-  "aviso-publico": { eyebrow: "CONFIGURACIÓN DEL PORTAL", title: "Aviso del sitio", description: "Publica información importante en una franja roja sobre la cabecera del sitio público." },
+  "aviso-publico": { eyebrow: "CONFIGURACIÓN DEL PORTAL", title: "Aviso del sitio", description: "Publica un mensaje temporal en la franja +18 de la cabecera pública." },
   seo: { eyebrow: "SEO E IDENTIDAD", title: "Buscadores e identidad", description: "Información base que muestra Chile3X en resultados de búsqueda y al compartir enlaces." },
   google: { eyebrow: "GOOGLE", title: "Search Console y medición", description: "Conecta las herramientas de Google sin alterar el contenido público." },
   apple: { eyebrow: "APPLE", title: "Inicio de sesión con Apple", description: "Prepara las credenciales de Apple Developer y habilita el proveedor solo cuando la configuración esté completa." },
@@ -69,11 +69,11 @@ export default async function AdminSettingsSectionPage({ params, searchParams, c
     <form action={name === "correo" ? "/api/admin/email-settings" : name === "x" ? "/api/admin/x-settings" : "/api/admin/settings"} method="post" className="admin-settings-form admin-settings-page-form"><input type="hidden" name="return_to" value={returnTo} />
       {name === "correo" && <MailSettingsFields values={values} />}
       {name === "aviso-publico" && <section className="admin-settings-section">
-        <div><h2>Franja de aviso</h2><span>Si el texto supera el ancho de la pantalla, se desplazará automáticamente. Quien lo lea puede detenerlo.</span></div>
+        <div><h2>Franja +18</h2><span>El símbolo +18 permanece visible. Si el texto supera el espacio disponible, se desplazará automáticamente y quien lo lea puede detenerlo.</span></div>
         <div className="admin-settings-grid">
-          <label>Visibilidad<select name="site_announcement_enabled" defaultValue={values.site_announcement_enabled}>
-            <option value="disabled">Ocultar aviso</option>
-            <option value="enabled">Mostrar aviso</option>
+          <label>Texto de la franja<select name="site_announcement_enabled" defaultValue={values.site_announcement_enabled}>
+            <option value="disabled">Mostrar texto habitual de mayoría de edad</option>
+            <option value="enabled">Mostrar aviso personalizado</option>
           </select></label>
           <label className="admin-field-full">Mensaje del aviso<textarea name="site_announcement_message" defaultValue={values.site_announcement_message} maxLength={SITE_ANNOUNCEMENT_LIMIT} rows={3} />
             <small>Hasta {SITE_ANNOUNCEMENT_LIMIT} caracteres. La recepción de nuevos anuncios se configura en Operación.</small>

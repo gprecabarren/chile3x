@@ -21,7 +21,7 @@ const stub='data:text/javascript,'+encodeURIComponent(`
  export const env={get GOOGLE_APPS_SCRIPT_URL(){return globalThis.__emailTest.relay?'https://relay.example.test':undefined;},get GOOGLE_APPS_SCRIPT_SECRET(){return 'relay-secret';},get EMAIL(){return globalThis.__emailTest.cloudflare?{send:async message=>{globalThis.__emailTest.calls.push({provider:'cloudflare',message});if(globalThis.__emailTest.cloudflareError)throw globalThis.__emailTest.cloudflareError;return {messageId:'message-123'};}}:undefined;}};
 `);
 let source=await readFile(sourceFile('lib/account-email.ts'),'utf8');
-source=source.replace(/from "([^"\n]+)"/g,(_match,path)=>'from '+JSON.stringify(path==='drizzle-orm'?import.meta.resolve(path):path==='@/db/schema'?sourceFile('db/schema.ts').href:path==='@/lib/test-email'?sourceFile('lib/test-email.ts').href:path==='@/lib/email-history-policy'?sourceFile('lib/email-history-policy.ts').href:stub));
+source=source.replace(/from "([^"\n]+)"/g,(_match,path)=>'from '+JSON.stringify(path==='drizzle-orm'?import.meta.resolve(path):path==='@/db/schema'?sourceFile('db/schema.ts').href:path==='@/lib/test-email'?sourceFile('lib/test-email.ts').href:path==='@/lib/email-history-policy'?sourceFile('lib/email-history-policy.ts').href:path==='@/lib/session-policy'?sourceFile('lib/session-policy.ts').href:stub));
 source=source.replace('import("cloudflare:workers")',`import(${JSON.stringify(stub)})`);
 const {sendPortalEmail}=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(source)).toString('base64'));
 async function scenario(options,work) {

@@ -45,6 +45,7 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
     email: users.email,
     displayName: users.displayName,
     firstName: users.firstName,
+    lastName: users.lastName,
     documentType: users.documentType,
     documentNumber: users.documentNumber,
     foreignCountry: users.foreignCountry,
@@ -120,7 +121,8 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
       phone: identity.phone || null,
     };
     const conflict=await save([db.update(users).set(nextDetails).where(eq(users.id,target.id))]);if(conflict)return conflict;
-    await recordAdminAudit(admin, { category: "accounts", action: "account.details_update", summary: `Modificó los datos de la cuenta ${displayName}.`, entityType: "account", entityId: target.id, entityLabel: displayName, before: { displayName: target.displayName, firstName: target.firstName, documentType: target.documentType, documentNumber: target.documentNumber, foreignCountry: target.foreignCountry, birthDate: target.birthDate, city: target.city, phone: target.phone }, after: nextDetails });
+    const keys = (Object.keys(nextDetails) as (keyof typeof nextDetails)[]).filter(key => nextDetails[key] !== target[key]);
+    await recordAdminAudit(admin, { category: "accounts", action: "account.details_update", summary: `Modificó los datos de la cuenta ${displayName}.`, entityType: "account", entityId: target.id, entityLabel: displayName, metadata: { keys } });
     return redirectWithNotice(request, returnTo, "details_saved");
   }
 

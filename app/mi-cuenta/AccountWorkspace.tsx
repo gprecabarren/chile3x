@@ -3,8 +3,8 @@ import { ActionAnchor, ActionButton } from "@/app/ActionButton";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import "./account-workspace.css";
-import { PanelToolbarTools } from "@/app/PanelToolbarTools";
-import type { PanelSearchEntry } from "@/app/PanelSectionSearch";
+import { PanelHomeLink } from "@/app/PanelHomeLink";
+import { PanelSectionSearch, type PanelSearchEntry } from "@/app/PanelSectionSearch";
 import { useMobilePushAnchor } from "@/app/useMobilePushAnchor";
 
 export function AccountWorkspace({ overview, toolbarBrand, navigation, searchEntries, identity, children }: {
@@ -78,9 +78,10 @@ export function AccountWorkspace({ overview, toolbarBrand, navigation, searchEnt
       <header className="account-toolbar">
         <ActionButton className="account-desktop-toggle" type="button" aria-label={collapsed ? "Expandir menú de mi cuenta" : "Contraer menú de mi cuenta"} aria-expanded={!collapsed} aria-controls="account-sidebar" onClick={() => setCollapsed(value => !value)}>{hamburger}</ActionButton>
         <ActionButton className="account-mobile-toggle" type="button" ref={mobileToggle} aria-label="Abrir menú de mi cuenta" aria-expanded={mobileOpen} aria-controls="account-sidebar" onClick={() => setMobileOpen(true)}>{hamburger}</ActionButton>
+        <PanelSectionSearch entries={searchEntries} />
         <div className="account-toolbar-brand">{toolbarBrand}</div>
         <ActionAnchor className="button button-primary account-toolbar-stories" href="/mi-cuenta/historias">Subir historias</ActionAnchor>
-        <PanelToolbarTools panel="account" entries={searchEntries} />
+        <PanelHomeLink panel="account" />
       </header>
       {children}
     </main>

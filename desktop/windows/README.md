@@ -2,6 +2,8 @@
 
 Aplicación de escritorio para administradores de Chile3X en Windows 10 y 11. Recibe avisos en la bandeja de Windows con el navegador cerrado y conserva los avisos recientes mientras está abierta. Al abrir un aviso, el navegador predeterminado abre el destino protegido del panel.
 
+La descarga de `avisos-windows-v1` desde el panel está en pausa. Microsoft Defender puso en cuarentena el ZIP oficial con la detección `Trojan:Script/Wacatac.B!ml`. Aún hace falta que Microsoft revise si fue un falso positivo. El panel ofrece Web Push en Chrome. Una firma Authenticode de un editor verificado ayuda con la identificación del editor y la reputación de SmartScreen. Las detecciones de Defender requieren su propia revisión. [Portal de Microsoft Security Intelligence](https://www.microsoft.com/en-us/wdsi/filesubmission?persona=SoftwareDeveloper).
+
 ## Uso
 
 1. Extrae el archivo ZIP y abre **Instalar Chile3X**. La aplicación queda en tu cuenta de Windows y aparece en el menú Inicio, sin requerir permisos de administrador de Windows. También puedes ejecutar directamente `Chile3X.Avisos.exe` desde una carpeta permanente.

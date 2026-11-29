@@ -33,7 +33,7 @@ test("one settings read pins theme and home; forged headers are removed and APIs
 });
 
 test("cache variants separate both themes on every shareable page and ignore caller-selected cache parameters", () => {
-  for (const path of ["/", "/perfil/@lalita", "/quienes-somos", "/noticias"]) {
+  for (const path of ["/", "/quienes-somos", "/noticias"]) {
     const request = new Request("https://example.test" + path + "?__chile3x_theme=liquid-glass");
     const classic = publicCacheKey(request, "deploy", new Set(), "classic", "classic");
     const glass = publicCacheKey(request, "deploy", new Set(), "classic", "liquid-glass");

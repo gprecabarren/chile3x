@@ -9,7 +9,6 @@ type Device = { id: string; lastActivity: number; preferences: string[] };
 type Settings = { devices: Device[]; sections: MobilePushSection[] };
 const endpoint = "/api/admin/avisos-windows";
 const activityDate = new Intl.DateTimeFormat("es-CL", { dateStyle: "medium", timeStyle: "short", timeZone: "America/Santiago" });
-const installer = "https://github.com/gprecabarren/chile3x/releases/download/avisos-windows-v1/Chile3X-Windows.zip";
 
 async function api<T>(body?: object): Promise<T> {
   const res = await fetch(endpoint, body
@@ -67,10 +66,11 @@ export function WindowsPushSettings() {
 
   return <div className="mobile-push-settings windows-push-settings">
     <section className="sample-admin-card windows-push-card">
-      <h2>Instalar y vincular</h2>
-      <p>Descarga el archivo, extrae la carpeta y abre <strong>Instalar Chile3X</strong>. Genera un código aquí y pégalo en la app. Dura cinco minutos y permite vincular un equipo.</p>
+      <h2>Vincular equipo</h2>
+      <p className="admin-notice"><strong>Descarga en revisión.</strong> Microsoft Defender detectó el ZIP publicado. Puedes recibir estos avisos desde Chrome mientras se revisa el instalador.</p>
+      <p>Para vincular una instalación existente, genera un código y pégalo en la app. Dura cinco minutos y permite vincular un equipo.</p>
       <div className="mobile-push-actions">
-        <ActionAnchor className="button button-primary" href={installer}>Descargar para Windows</ActionAnchor>
+        <ActionAnchor className="button button-primary" href="/admin/avisos-moviles">Configurar avisos del navegador</ActionAnchor>
         <ActionButton className="button button-outline" type="button" disabled={busy} onClick={() => void perform(async () => {
           const result = await api<{ code: string }>({ action: "code" });
           setCode(result.code);

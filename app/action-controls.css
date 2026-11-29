@@ -42,10 +42,8 @@ button > .action-icon, a > .action-icon { max-width:1.15em; max-height:1.15em; }
 .account-stories-empty { padding:26px; border:1px dashed #5b657a; border-radius:var(--corner-14); background:#111824; }
 .account-stories-empty > .action-icon { width:32px; height:32px; }
 .account-toolbar .account-toolbar-stories { width:auto; flex:0 0 auto; min-height:40px; margin-left:auto; padding:10px 14px; font-size:12px; white-space:nowrap; }
-.panel-toolbar-tools { display:flex; align-items:center; justify-content:flex-end; gap:12px; min-width:0; margin-inline-start:auto; }
-.account-toolbar .panel-toolbar-tools { margin-inline-start:0; }
 .account-workspace .account-toolbar .account-view-site, .admin-workspace .admin-toolbar .admin-view-site { display:inline-flex; align-items:center; gap:7px; flex:0 0 auto; width:auto; height:auto; min-height:32px; padding:4px 0; border:0; border-radius:0; background:transparent; box-shadow:none; color:#c6d1e3; font-size:12px; font-weight:500; text-decoration:none; white-space:nowrap; line-height:1.4; }
-.panel-toolbar-tools :is(.account-view-site,.admin-view-site) { margin-left:0; }
+.account-workspace .account-toolbar .account-view-site { margin-left:0; }
 .account-view-site > .action-icon, .admin-view-site > .action-icon { flex:0 0 16px; margin:0; }
 .account-view-site:hover, .admin-view-site:hover { color:#ff9ba8; text-decoration:underline; text-underline-offset:3px; }
 .account-workspace .account-toolbar .account-toolbar-stories .action-icon { width:16px; height:16px; }
@@ -85,10 +83,10 @@ button > .action-icon, a > .action-icon { max-width:1.15em; max-height:1.15em; }
  .admin-workspace .admin-account-cards { grid-template-columns:minmax(0,1fr); }
 }
 @media(max-width:620px) {
- .account-workspace .account-root .account-toolbar { display:grid; grid-template-columns:42px minmax(0,1fr) auto; gap:9px 10px; }
- .account-workspace .account-toolbar .account-toolbar-brand { justify-self:start; }
+ .account-workspace .account-root .account-toolbar { display:grid; grid-template-columns:42px 42px minmax(0,1fr) auto; gap:9px 10px; }
+ .account-workspace .account-toolbar .account-toolbar-brand { grid-column:3; grid-row:1; justify-self:start; }
  .account-toolbar .account-toolbar-stories { grid-column:1/-1; grid-row:2; width:100%; min-height:40px; margin:0; padding:9px; font-size:12px; }
- .account-workspace .account-toolbar .panel-toolbar-tools { grid-column:3; grid-row:1; justify-self:end; }
+ .account-workspace .account-toolbar .account-view-site { grid-column:4; grid-row:1; justify-self:end; }
  .account-stories-overview-heading > .button { width:100%; }
  .account-story-card { padding:18px; }
  .account-story-actions .button { flex-basis:100%; }

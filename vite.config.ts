@@ -89,6 +89,14 @@ export default defineConfig(async () => {
   return {
     define: { __CHILE3X_RELEASE_LABEL__: JSON.stringify(siteRelease()) },
     build: { sourcemap: false },
+    environments: {
+      rsc: {
+        build: {
+          // Drizzle's table classes need their shared symbols initialized first.
+          rolldownOptions: { output: { strictExecutionOrder: true } },
+        },
+      },
+    },
     server: isCodexSeatbeltSandbox
       ? { watch: { useFsEvents: false, usePolling: true } }
       : undefined,

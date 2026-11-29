@@ -65,6 +65,10 @@ async function adminAudit(db: Db, admin: AdminUser, link: MobilePushLink) {
       type: adminAuditLogs.entityType, entity: adminAuditLogs.entityId, action: adminAuditLogs.action,
     }).from(adminAuditLogs).where(and(eq(adminAuditLogs.id, link.id), eq(adminAuditLogs.category, category))).limit(1);
     if (row) {
+      if ((row.type === "sample" && !canManageSamples(admin))
+        || (row.type === "account" && !adminHasCapability(admin, "accounts.manage"))) {
+        return pathWithQuery(auditHistory, { area: category }, "eventos-administrativos");
+      }
       const id = mobilePushReference(row.entity);
       if (row.type === "sample" && canManageSamples(admin)) return sampleDestination(db, admin, id, row.action);
       if (id && row.type === "profile" && adminHasCapability(admin, "profiles.moderate")) {

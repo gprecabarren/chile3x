@@ -49,7 +49,7 @@ test('QA listings remain honest and noindex while normal messaging and moderatio
   const profile=await source('app/perfil/[slug]/page.tsx');
   assert.match(profile,/robots: profile.isDemo \|\| admin \? \{ index: false, follow: false \}/);
   assert.match(profile,/Ficha de prueba: no representa un servicio disponible/);
-  assert.match(profile,/\(sample \|\| profile.isPublic \|\| admin \|\| viewerOwnsProfile\) && <ProfileReviews preview=\{!profile.isPublic\}/);
+  assert.match(profile,/\(sample \|\| profile.isPublic \|\| canModerateProfile \|\| viewerOwnsProfile\) && <ProfileReviews preview=\{!profile.isPublic\}/);
   const reviews=await source("app/perfil/ProfileReviews.tsx");
   assert.match(reviews,/if \(preview \|\| !signedIn/);
   assert.match(reviews,/<textarea disabled=\{preview\}/);

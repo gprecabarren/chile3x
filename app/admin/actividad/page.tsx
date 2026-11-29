@@ -1,5 +1,5 @@
 import { ActionButton } from "@/app/ActionButton";
-import { and, asc, count, desc, eq, isNotNull, isNull, like, or, sql, type SQL } from "drizzle-orm";
+import { and, asc, count, desc, eq, isNotNull, isNull, like, ne, or, sql, type SQL } from "drizzle-orm";
 import Link from "@/app/NavigationLink";
 import { DateField } from "@/app/DateField";
 import { redirect } from "next/navigation";
@@ -139,6 +139,10 @@ export default async function AdminActivityPage({ searchParams }: { searchParams
   const admin = await getCurrentAdmin();
   if (!admin) redirect("/api/auth/github/start?return_to=/admin/actividad");
   if (!adminHasCapability(admin, "audit.view")) redirect("/admin/acceso-denegado?reason=permission");
+  const canOpenSample = canManageSamples(admin);
+  const visibility: SQL[] = [];
+  if (!canOpenSample) visibility.push(ne(adminAuditLogs.entityType, "sample"));
+  if (!adminHasCapability(admin, "accounts.manage")) visibility.push(ne(adminAuditLogs.entityType, "account"));
   const [db, params] = await Promise.all([getDb(), searchParams]);
   const eventId = mobilePushReference(params.evento);
   const result: "" | "success" | "failure" = params.result === "success" || params.result === "failure" ? params.result : "";
@@ -154,7 +158,7 @@ export default async function AdminActivityPage({ searchParams }: { searchParams
     to: dateValue(params.to),
     order: params.order === "oldest" ? "oldest" : "newest",
   };
-  const conditions: SQL[] = [];
+  const conditions = [...visibility];
   if (eventId) conditions.push(eq(adminAuditLogs.id, eventId));
   if (filters.q) {
     const pattern = `%${filters.q.toLocaleLowerCase("es-CL")}%`;
@@ -194,7 +198,7 @@ export default async function AdminActivityPage({ searchParams }: { searchParams
   const requestedPage = readAdminPage(params.page);
 
   const [[allCount], [filteredCount], administrators, whatsappClicks, notificationRows, [unreadNotifications]] = await Promise.all([
-    db.select({ total: count() }).from(adminAuditLogs),
+    db.select({ total: count() }).from(adminAuditLogs).where(and(...visibility)),
     db.select({ total: count() }).from(adminAuditLogs).where(where),
     db.select({
       id: users.id,
@@ -251,8 +255,6 @@ export default async function AdminActivityPage({ searchParams }: { searchParams
   for (const [key, value] of Object.entries(filters)) if (value && !(key === "order" && value === "newest")) query.set(key === "q" ? "q" : key, value);
   const returnTo = `/admin/actividad${query.size ? `?${query}` : ""}`;
   const hasFilters = Boolean(eventId || filters.q || filters.admin || filters.area || filters.action || filters.entity || filters.result || filters.from || filters.to || filters.order === "oldest");
-  const canOpenSample = canManageSamples(admin);
-
   return <AdminShell user={admin}><div className="admin-content">
     <AdminPageHeading eyebrow="TRAZABILIDAD" title="Historial administrativo" description="Registro cronológico de accesos, moderación y cambios realizados por cada administrador. Las contraseñas, tokens y claves privadas nunca se guardan en esta bitácora." backHref="/admin" />
     <section className="admin-audit-summary" aria-label="Resumen del historial">

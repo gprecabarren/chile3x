@@ -1,6 +1,6 @@
-import { and, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, gt, isNull, ne, sql } from "drizzle-orm";
 import { getDb } from "@/db";
-import { accountTokens, authSessions, users } from "@/db/schema";
+import { accountTokens, accountXIdentities, authSessions, users } from "@/db/schema";
 import { createOpaqueToken, sha256 } from "@/lib/auth";
 import { recordOperationalEvent } from "@/lib/operations";
 import { getSiteSettings, siteBaseUrl } from "@/lib/site-settings";
@@ -10,6 +10,7 @@ import { isReservedPublicAccountIdentity } from "@/lib/admin-email";
 import { beginEmailHistory, finishEmailHistory } from "@/lib/email-history";
 import { emailErrorCode, type EmailAttempt } from "@/lib/email-history-policy";
 import { readMailCredentials } from "@/lib/mail-credentials";
+import { parseSessionToken } from "@/lib/session-policy";
 
 export type AccountTokenPurpose = "verify_email" | "reset_password";
 
@@ -26,14 +27,10 @@ export async function createAccountToken(userId: string, purpose: AccountTokenPu
   const hours = purpose === "verify_email" ? 24 : 1;
   const expiresAt = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
   // A reminder must not invalidate a still-valid verification link in transit.
-  await db.delete(accountTokens).where(and(eq(accountTokens.userId, userId), eq(accountTokens.purpose, purpose), purpose === "verify_email" ? sql`datetime(${accountTokens.expiresAt}) <= datetime('now')` : isNull(accountTokens.usedAt)));
-  await db.insert(accountTokens).values({
-    id: tokenId,
-    userId,
-    purpose,
-    tokenHash: await sha256(secret),
-    expiresAt,
-  });
+  await db.batch([
+    db.delete(accountTokens).where(and(eq(accountTokens.userId, userId), eq(accountTokens.purpose, purpose), purpose === "verify_email" ? sql`datetime(${accountTokens.expiresAt}) <= datetime('now')` : isNull(accountTokens.usedAt))),
+    db.insert(accountTokens).values({ id: tokenId, userId, purpose, tokenHash: await sha256(secret), expiresAt }),
+  ]);
   return `${tokenId}.${secret}`;
 }
 
@@ -219,22 +216,38 @@ export async function verifyEmailToken(token: string) {
 }
 
 export async function resetPasswordWithToken(token: string, passwordHash: string) {
-  const [id, secret] = token.split(".");
-  if (!id || !secret) return false;
+  const parsed = parseSessionToken(token);
+  if (!parsed) return false;
   const db = await getDb();
-  const [record] = await db.select({ id: accountTokens.id, userId: accountTokens.userId }).from(accountTokens).where(and(
-    eq(accountTokens.id, id),
+  const tokenHash = await sha256(parsed.secret);
+  const validResetToken = (now: string) => and(
+    eq(accountTokens.id, parsed.id),
     eq(accountTokens.purpose, "reset_password"),
-    eq(accountTokens.tokenHash, await sha256(secret)),
+    eq(accountTokens.tokenHash, tokenHash),
     isNull(accountTokens.usedAt),
-    gt(accountTokens.expiresAt, new Date().toISOString()),
-  )).limit(1);
-  if (!record) return false;
-  const [account] = await db.select({ role: users.role, email: users.email }).from(users).where(eq(users.id, record.userId)).limit(1);
-  if (!account || account.role === "admin" || await isReservedPublicAccountIdentity(record.userId)) return false;
+    gt(accountTokens.expiresAt, now),
+  );
+  const [account] = await db.select({ id: users.id, email: users.email }).from(accountTokens)
+    .innerJoin(users, eq(users.id, accountTokens.userId))
+    .where(and(validResetToken(new Date().toISOString()), ne(users.role, "admin"))).limit(1);
+  if (!account || await isReservedPublicAccountIdentity(account.id)) return false;
+
   const now = new Date().toISOString();
-  await db.update(accountTokens).set({ usedAt: now }).where(eq(accountTokens.id, record.id));
-  await db.update(users).set({ passwordHash, emailVerifiedAt: now }).where(eq(users.id, record.userId));
-  await db.delete(authSessions).where(eq(authSessions.userId, record.userId));
-  return true;
+  const sameAccount = and(eq(users.id, account.id), eq(users.email, account.email), ne(users.role, "admin"));
+  const liveToken = and(
+    validResetToken(now), eq(accountTokens.userId, account.id),
+    exists(db.select({ id: users.id }).from(users).where(sameAccount)),
+  );
+  const canReset = exists(db.select({ id: accountTokens.id }).from(accountTokens).where(liveToken));
+  const provisional = exists(db.select({ id: users.id }).from(users).where(and(sameAccount, isNull(users.emailVerifiedAt))));
+  // Only the transaction that still sees a live token can change credentials.
+  // A provisional X identity could have been registered with someone else's email.
+  const [, , , , consumed] = await db.batch([
+    db.delete(accountXIdentities).where(and(eq(accountXIdentities.userId, account.id), canReset, provisional)),
+    db.delete(accountTokens).where(and(eq(accountTokens.userId, account.id), eq(accountTokens.purpose, "reactivate_account"), canReset)),
+    db.update(users).set({ passwordHash, emailVerifiedAt: now }).where(and(sameAccount, canReset)),
+    db.delete(authSessions).where(and(eq(authSessions.userId, account.id), canReset)),
+    db.update(accountTokens).set({ usedAt: now }).where(liveToken).returning({ id: accountTokens.id }),
+  ]);
+  return consumed.length > 0;
 }

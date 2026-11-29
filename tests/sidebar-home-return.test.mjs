@@ -12,8 +12,9 @@ test('both sidebars put Resumen in the head and leave the homepage link in the t
   assert.match(component,/overview=\{<\w+ className="panel-sidebar-summary" href=\{overview.href\}/);
   assert.match(workspace,/-sidebar-head">\{overview\}/);
   assert.doesNotMatch(component,/sidebar-return-site/);
+  assert.match(workspace,/-mobile-toggle"[^\n]+\r?\n\s*<PanelSectionSearch entries=\{searchEntries\} \/>\r?\n\s*<div className="(?:admin|account)-toolbar-brand"/);
  }
- const tools=await source('app/PanelToolbarTools.tsx');
+ const tools=await source('app/PanelHomeLink.tsx');
  assert.match(tools,/<ActionAnchor className=\{panel \+ "-view-site"\} href="\/">/);
  assert.match(tools,/<ActionIcon name="back" \/><span>Volver a la página principal<\/span>/);
 });
@@ -33,7 +34,7 @@ test('both sidebar footers omit initial avatars, enlarge identity text and compa
 
 test('shared toolbar return link wraps on narrow screens and retains the icon and touch target',async()=>{
  const [base,mobile]=await Promise.all(['app/action-controls.css','app/public-mobile.css'].map(source));
- assert.match(base,/\.panel-toolbar-tools \{[^}]*justify-content:flex-end/);
- assert.match(mobile,/\.panel-toolbar-tools :is\(\.account-view-site,\.admin-view-site\) \{[^}]*min-height:40px;[^}]*white-space:normal;[^}]*font-size:11px/);
- assert.match(mobile,/\.panel-toolbar-tools :is\(\.account-view-site,\.admin-view-site\) > \.action-icon \{[^}]*flex-basis:14px/);
+ assert.match(base,/\.account-toolbar \.account-view-site \{ grid-column:4; grid-row:1; justify-self:end; \}/);
+ assert.match(mobile,/\.admin-toolbar\) > :is\(\.account-view-site,\.admin-view-site\) \{[^}]*min-height:40px;[^}]*white-space:normal;[^}]*font-size:11px/);
+ assert.match(mobile,/\.admin-toolbar\) > :is\(\.account-view-site,\.admin-view-site\) > \.action-icon \{[^}]*flex-basis:14px/);
 });

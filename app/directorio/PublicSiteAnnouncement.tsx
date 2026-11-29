@@ -5,24 +5,24 @@ import { ActionButton } from "@/app/ActionButton";
 import "./site-announcement.css";
 
 export function PublicSiteAnnouncement({ message }: { message: string }) {
-  const strip = useRef<HTMLDivElement>(null);
+  const content = useRef<HTMLDivElement>(null);
   const measure = useRef<HTMLSpanElement>(null);
   const [seconds, setSeconds] = useState(0);
   const [paused, setPaused] = useState(false);
   const moving = seconds > 0 && !paused;
 
   useEffect(() => {
-    const container = strip.current;
+    const container = content.current;
     const text = measure.current;
     if (!container || !text) return;
     const preference = matchMedia("(prefers-reduced-motion: reduce)");
-    function update() {
-      if (!container || !text) return;
-      const { paddingLeft, paddingRight } = getComputedStyle(container);
-      const width = container.clientWidth - parseFloat(paddingLeft) - parseFloat(paddingRight);
+    const update = () => {
+      // Measure the space for the message before reserving the pause control.
+      const width = container.getBoundingClientRect().width;
       const textWidth = text.getBoundingClientRect().width;
-      setSeconds(!preference.matches && textWidth > width ? Math.max(12, Math.ceil(textWidth / 42)) : 0);
-    }
+      setSeconds(!preference.matches && textWidth > width + 0.5 ? Math.max(12, Math.ceil(textWidth / 42)) : 0);
+    };
+    update();
     const observer = new ResizeObserver(update);
     observer.observe(container);
     observer.observe(text);
@@ -33,7 +33,7 @@ export function PublicSiteAnnouncement({ message }: { message: string }) {
     };
   }, []);
 
-  return <div className="site-announcement" role="region" aria-label="Aviso del sitio" ref={strip}>
+  return <div className="site-announcement" role="region" aria-label="Aviso del sitio" ref={content}>
     <div className="site-announcement-viewport">
       <span className="site-announcement-measure" aria-hidden="true" ref={measure}>{message}</span>
       <div className={moving ? "site-announcement-track is-moving" : "site-announcement-track"} style={moving ? { animationDuration: `${seconds}s` } : undefined}>

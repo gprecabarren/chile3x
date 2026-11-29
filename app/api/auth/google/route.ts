@@ -65,10 +65,11 @@ export async function POST(request: NextRequest) {
 
     let account = linked;
     if (!account) {
-      const [byEmail] = await db.select({ id: users.id, email: users.email, role: users.role, isActive: users.isActive, selfDisabledAt: users.selfDisabledAt, adminDisabledAt: users.adminDisabledAt })
+      const [byEmail] = await db.select({ id: users.id, email: users.email, role: users.role, isActive: users.isActive, selfDisabledAt: users.selfDisabledAt, adminDisabledAt: users.adminDisabledAt, emailVerifiedAt: users.emailVerifiedAt })
         .from(users).where(eq(users.email, identity.email)).limit(1);
       if (byEmail?.role === "admin") return jsonError("Ese correo pertenece al panel administrativo y no puede iniciar una sesión pública.", 409);
       if (byEmail) {
+        if (!byEmail.emailVerifiedAt) return jsonError("Ya existe una cuenta con ese correo pendiente de verificación. Ingresa con el método que usaste al registrarte o elige Recuperar contraseña.", 409);
         if (await wasSocialProviderUnlinked(byEmail.id, "google")) return jsonError("Desvinculaste Google de esta cuenta. Ingresa con tu correo y contraseña.", 409);
         const [[otherGoogleIdentity], [appleIdentity]] = await Promise.all([
           db.select({ id: accountGoogleIdentities.id }).from(accountGoogleIdentities).where(eq(accountGoogleIdentities.userId, byEmail.id)).limit(1),

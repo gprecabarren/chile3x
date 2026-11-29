@@ -23,20 +23,20 @@ function atLeast(version, minimum) {
   return true;
 }
 
-test("React and both Flight decoder copies are aligned and patched for GHSA-wx67-qw84-cm4g", () => {
+test("React and both Flight decoder copies are aligned and patched for GHSA-xqc2-xf4c-x3h3", () => {
   const react = readPackage(packagePath("react")).version;
   const dom = readPackage(packagePath("react-dom")).version;
   const flight = readPackage(join(flightRoot, "package.json")).version;
   const fallback = readPackage(join(fallbackRoot, "package.json")).version;
-  assert.ok(atLeast(react, [19, 2, 8]), react);
+  assert.ok(atLeast(react, [19, 2, 9]), react);
   assert.equal(dom, react);
   assert.equal(flight, react);
   assert.equal(fallback, react);
 });
 
 test("Next and Vite no longer resolve the advisory-affected versions", () => {
-  assert.ok(atLeast(readPackage(packagePath("next")).version, [16, 3, 8]));
-  assert.ok(atLeast(readPackage(packagePath("vite")).version, [8, 0, 16]));
+  assert.ok(atLeast(readPackage(packagePath("next")).version, [16, 4, 6]));
+  assert.ok(atLeast(readPackage(packagePath("vite")).version, [8, 1, 6]));
 });
 
 test("both production Flight decoders preserve normal values and reject malformed JSON", () => {

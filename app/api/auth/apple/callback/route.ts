@@ -14,6 +14,8 @@ import { X_REGISTRATION_COOKIE } from "@/lib/x-oauth";
 import { recordOperationalEvent } from "@/lib/operations";
 import { getSiteSettings } from "@/lib/site-settings";
 import { wasSocialProviderUnlinked } from "@/lib/account-social-access";
+import { APPLE_ATTEMPT_COOKIE } from "@/lib/session-policy";
+import { readTextForm } from "@/lib/form-body";
 
 function destination(request: Request, intent: "login" | "register", returnTo: string, error?: string, notice?: string) {
   const url = new URL(intent === "register" ? "/registro" : "/ingresar", request.url);
@@ -41,13 +43,20 @@ function parseName(value: FormDataEntryValue | null, email: string) {
 export async function POST(request: NextRequest) {
   let formData: FormData;
   try {
-    formData = await request.formData();
+    formData = await readTextForm(request, 24_000);
   } catch {
     return NextResponse.redirect(new URL("/ingresar?error=apple_invalid", request.url), 303);
   }
   const state = formData.get("state");
-  const attempt = typeof state === "string" ? await consumeAppleAuthAttempt(state) : null;
+  const browserSecret = request.cookies.get(APPLE_ATTEMPT_COOKIE)?.value;
+  const attempt = typeof state === "string" && browserSecret ? await consumeAppleAuthAttempt(state, browserSecret) : null;
   if (!attempt) return NextResponse.redirect(new URL("/ingresar?error=apple_state", request.url), 303);
+  const response = await completeAppleSignIn(request, formData, attempt);
+  response.cookies.set({ name: APPLE_ATTEMPT_COOKIE, value: "", ...sessionCookieOptions(0), sameSite: "none" });
+  return response;
+}
+
+async function completeAppleSignIn(request: NextRequest, formData: FormData, attempt: NonNullable<Awaited<ReturnType<typeof consumeAppleAuthAttempt>>>) {
   if (formData.get("error") === "user_cancelled_authorize") return NextResponse.redirect(destination(request, attempt.intent, attempt.returnTo, "apple_cancelled"), 303);
   const code = formData.get("code");
   if (typeof code !== "string" || !code || code.length > 4_000) return NextResponse.redirect(destination(request, attempt.intent, attempt.returnTo, "apple_invalid"), 303);
@@ -86,10 +95,11 @@ export async function POST(request: NextRequest) {
 
     let account = linked;
     if (!account) {
-      const [byEmail] = await db.select({ id: users.id, email: users.email, role: users.role, isActive: users.isActive, selfDisabledAt: users.selfDisabledAt, adminDisabledAt: users.adminDisabledAt })
+      const [byEmail] = await db.select({ id: users.id, email: users.email, role: users.role, isActive: users.isActive, selfDisabledAt: users.selfDisabledAt, adminDisabledAt: users.adminDisabledAt, emailVerifiedAt: users.emailVerifiedAt })
         .from(users).where(eq(users.email, identity.email)).limit(1);
       if (byEmail?.role === "admin") return NextResponse.redirect(destination(request, attempt.intent, attempt.returnTo, "apple_admin_email"), 303);
       if (byEmail) {
+        if (!byEmail.emailVerifiedAt) return NextResponse.redirect(destination(request, attempt.intent, attempt.returnTo, "apple_account_unverified"), 303);
         if (await wasSocialProviderUnlinked(byEmail.id, "apple")) return NextResponse.redirect(destination(request, attempt.intent, attempt.returnTo, "apple_unlinked"), 303);
         const [[googleIdentity], [otherAppleIdentity]] = await Promise.all([
           db.select({ id: accountGoogleIdentities.id }).from(accountGoogleIdentities).where(eq(accountGoogleIdentities.userId, byEmail.id)).limit(1),

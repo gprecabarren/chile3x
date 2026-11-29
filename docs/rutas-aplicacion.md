@@ -182,7 +182,6 @@ Moderación de medios (29 de octubre): los POST existentes de `/api/admin/media/
 | `/api/auth/apple/callback` | POST | [handler](../app/api/auth/apple/callback/route.ts) |
 | `/api/auth/apple/finish` | GET | [handler](../app/api/auth/apple/finish/route.ts) |
 | `/api/auth/apple/start` | GET | [handler](../app/api/auth/apple/start/route.ts) |
-| `/api/auth/comprobar-correo` | POST | [handler](../app/api/auth/comprobar-correo/route.ts) |
 | `/api/auth/github/callback` | GET | [handler](../app/api/auth/github/callback/route.ts) |
 | `/api/auth/github/start` | GET | [handler](../app/api/auth/github/start/route.ts) |
 | `/api/auth/google/nonce` | GET | [handler](../app/api/auth/google/nonce/route.ts) |

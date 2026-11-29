@@ -44,3 +44,17 @@ test("Apple authorization is replay-safe and rejects cross-provider duplicates",
   assert.match(migration, /CREATE TABLE `account_apple_identities`/);
   assert.match(deletion, /revokeAppleGrantForUser/);
 });
+
+test("OAuth callbacks require local verification before linking by email", async () => {
+  const [start, apple, google] = await Promise.all([
+    read("app/api/auth/apple/start/route.ts"),
+    read("app/api/auth/apple/callback/route.ts"),
+    read("app/api/auth/google/route.ts"),
+  ]);
+  assert.match(start, /response_mode", "form_post"/);
+  assert.match(start, /name: APPLE_ATTEMPT_COOKIE, value: attempt\.browserSecret[^\n]+sameSite: "none"/);
+  assert.match(apple, /consumeAppleAuthAttempt\(state, browserSecret\)[\s\S]+if \(!attempt\)[\s\S]+await completeAppleSignIn/);
+  for (const [callback, identityTable] of [[apple, "accountAppleIdentities"], [google, "accountGoogleIdentities"]]) {
+    assert.match(callback, new RegExp(`if \\(byEmail\\) \\{\\s+if \\(!byEmail\\.emailVerifiedAt\\) return [^\\n]+[\\s\\S]+db\\.insert\\(${identityTable}\\)`));
+  }
+});

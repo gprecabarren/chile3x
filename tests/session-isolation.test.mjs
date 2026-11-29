@@ -5,6 +5,7 @@ import { stripTypeScriptTypes } from 'node:module';
 import { DatabaseSync } from 'node:sqlite';
 import { createHash } from 'node:crypto';
 import { drizzle } from 'drizzle-orm/d1';
+import { NextRequest } from 'next/server.js';
 import * as schema from '../db/schema.ts';
 import { BROWSER_SESSION_COOKIE, browserSessionKey, needsBrowserSessionKey, browserSessionState, parseSessionToken, sessionMatchesMode } from '../lib/session-policy.ts';
 import { ensureBrowserSession } from '../public/assets/browser-session-bootstrap-v1.js';
@@ -28,6 +29,52 @@ const auth=await import(authUrl);
 let completionSource=await readFile(new URL('../lib/apple-session-completion.ts',import.meta.url),'utf8');
 completionSource=completionSource.replace(/from "([^"\n]+)"/g,(_match,path)=>'from '+JSON.stringify(path==='drizzle-orm'?import.meta.resolve('drizzle-orm'):path==='@/db/schema'?url('db/schema.ts'):path==='@/lib/auth'?authUrl:path==='@/lib/session-policy'?url('lib/session-policy.ts'):stub));
 const completion=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(completionSource)).toString('base64'));
+const mailStub = 'data:text/javascript,' + encodeURIComponent(`
+ export const recordOperationalEvent = async () => {};
+ export const getSiteSettings = async () => ({});
+ export const siteBaseUrl = () => 'https://local.test';
+ export const isReservedTestEmail = () => false;
+ export const beginEmailHistory = async () => {};
+ export const finishEmailHistory = async () => {};
+ export const emailErrorCode = () => '';
+ export const readMailCredentials = async () => null;
+`);
+async function authHelper(file, overrides = {}) {
+  const imports = {
+    "drizzle-orm": import.meta.resolve("drizzle-orm"),
+    "@/db": stub,
+    "@/db/schema": url("db/schema.ts"),
+    "@/lib/auth": authUrl,
+    "@/lib/admin-email": emailUrl,
+    "@/lib/session-policy": url("lib/session-policy.ts"),
+    "@/lib/email-verification-policy": url("lib/email-verification-policy.ts"),
+    ...overrides,
+  };
+  const source = await readFile(new URL("../" + file, import.meta.url), "utf8");
+  const wired = source.replace(/from "([^"\n]+)"/g, (_match, name) => "from " + JSON.stringify(imports[name] ?? mailStub));
+  return import("data:text/javascript;base64," + Buffer.from(stripTypeScriptTypes(wired)).toString("base64"));
+}
+const appleAuth = await authHelper("lib/apple-auth-flow.ts");
+const accountEmail = await authHelper("lib/account-email.ts");
+const googleProviderStub = "data:text/javascript," + encodeURIComponent(`
+  export const getSiteSettings = async () => ({ google_oauth_client_id: "local-client" });
+  export const GOOGLE_NONCE_COOKIE = "local_google_nonce";
+  export const GOOGLE_REGISTRATION_COOKIE = "local_google_registration";
+  export const APPLE_REGISTRATION_COOKIE = "local_apple_registration";
+  export const X_REGISTRATION_COOKIE = "local_x_registration";
+  export const ACCOUNT_REACTIVATION_COOKIE = "local_reactivation";
+  export const ACCOUNT_REACTIVATION_DURATION_SECONDS = 600;
+  export const createGoogleRegistrationIntent = () => { throw Error("Unexpected registration"); };
+  export const createAccountReactivationIntent = () => { throw Error("Unexpected reactivation"); };
+  export const wasSocialProviderUnlinked = async () => false;
+  export const verifyGoogleCredential = async (credential, clientId, nonce) =>
+    credential === "local-credential" && clientId === "local-client" && nonce === "local-nonce"
+      ? { subject: "local-google-subject", email: "user@example.invalid" } : null;
+`);
+const googleRoute = await authHelper("app/api/auth/google/route.ts", {
+  "next/server": import.meta.resolve("next/server.js"),
+  ...Object.fromEntries(["site-settings", "google-auth", "google-registration", "apple-registration", "x-oauth", "account-reactivation", "account-social-access"].map(name => ["@/lib/" + name, googleProviderStub])),
+});
 let isolationSource=await readFile(new URL('../worker/session-isolation.ts',import.meta.url),'utf8');
 isolationSource=isolationSource.replace(/from "([^"\n]+)"/g,(_match,path)=>'from '+JSON.stringify(path==='../lib/auth'?authUrl:url('lib/session-policy.ts')));
 const isolation=await import('data:text/javascript;base64,'+Buffer.from(stripTypeScriptTypes(isolationSource)).toString('base64'));
@@ -48,7 +95,10 @@ function fixture(cookie='') {
  CREATE TABLE admin_github_identities(id TEXT,user_id TEXT,github_email TEXT);
  CREATE TABLE account_google_identities(id TEXT,user_id TEXT,google_email TEXT);
  CREATE TABLE account_apple_identities(id TEXT,user_id TEXT,apple_email TEXT);
- CREATE TABLE auth_session_completions(id TEXT PRIMARY KEY,user_id TEXT,token_hash TEXT,return_to TEXT,previous_sessions TEXT,expires_at TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);`);
+ CREATE TABLE auth_session_completions(id TEXT PRIMARY KEY,user_id TEXT,token_hash TEXT,return_to TEXT,previous_sessions TEXT,expires_at TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+ CREATE TABLE apple_auth_attempts(id TEXT PRIMARY KEY,state_hash TEXT UNIQUE,nonce TEXT,intent TEXT,return_to TEXT,previous_sessions TEXT,expires_at TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+ CREATE TABLE account_tokens(id TEXT PRIMARY KEY,user_id TEXT,purpose TEXT,token_hash TEXT UNIQUE,expires_at TEXT,used_at TEXT,created_at TEXT DEFAULT CURRENT_TIMESTAMP);
+ CREATE TABLE account_x_identities(id TEXT PRIMARY KEY,user_id TEXT UNIQUE);`);
  sqlite.exec(browserSessionMigration);
  const now=new Date().toISOString(), expires=new Date(Date.now()+3600000).toISOString();
  for(const [id,role,method] of [['user','advertiser','password'],['admin','admin','github']]) {
@@ -56,11 +106,80 @@ function fixture(cookie='') {
   sqlite.prepare('INSERT INTO auth_sessions(id,user_id,token_hash,auth_method,last_seen_at,expires_at) VALUES(?,?,?,?,?,?)').run(id,id,hash('secret-'+id),method,now,expires);
  }
  sqlite.prepare('INSERT INTO admin_github_access(id,user_id,access_level,github_login,is_protected_owner,is_active) VALUES(?,?,?,?,1,1)').run('grant','admin','owner','qa-admin');
+ sqlite.exec("ALTER TABLE users ADD COLUMN password_hash TEXT");
  const prepare=(sql,args=[])=>({bind:(...values)=>prepare(sql,values),execute(){return {success:true,results:sqlite.prepare(sql).all(...args),meta:{}}},async raw(){const statement=sqlite.prepare(sql);statement.setReturnArrays(true);return statement.all(...args)},async run(){return {success:true,meta:sqlite.prepare(sql).run(...args)}},async all(){return {results:sqlite.prepare(sql).all(...args)}}});
  const binding={prepare,async batch(statements){sqlite.exec('BEGIN');try{const results=statements.map(statement=>statement.execute());sqlite.exec('COMMIT');return results;}catch(error){sqlite.exec('ROLLBACK');throw error;}}};
  globalThis.__sessionIsolation={headers:new Headers({cookie}),db:drizzle(binding,{schema})};
  return {sqlite,binding,setCookie(value){globalThis.__sessionIsolation.headers=new Headers({cookie:value})},close(){sqlite.close();delete globalThis.__sessionIsolation;}};
 }
+
+test("Apple consumes a fresh attempt only with the original browser proof", async () => {
+  const f = fixture();
+  try {
+    const request = new Request("https://local.test/api/auth/apple/start");
+    const first = await appleAuth.createAppleAuthAttempt("login", "/mi-cuenta", request);
+    const second = await appleAuth.createAppleAuthAttempt("register", "/escorts", request);
+
+    assert.equal(await appleAuth.consumeAppleAuthAttempt(first.state, ""), null);
+    assert.equal(await appleAuth.consumeAppleAuthAttempt(first.state, second.browserSecret), null);
+    assert.equal((await appleAuth.consumeAppleAuthAttempt(first.state, first.browserSecret)).nonce, first.nonce);
+    assert.equal(await appleAuth.consumeAppleAuthAttempt(first.state, first.browserSecret), null);
+
+    f.sqlite.exec("UPDATE apple_auth_attempts SET expires_at='2000-01-01T00:00:00.000Z'");
+    assert.equal(await appleAuth.consumeAppleAuthAttempt(second.state, second.browserSecret), null);
+  } finally { f.close(); }
+});
+
+test("Google links a verified local account and leaves a provisional account untouched", async () => {
+  for (const verified of [false, true]) {
+    const f = fixture();
+    try {
+      f.sqlite.exec(`ALTER TABLE users ADD COLUMN self_disabled_at TEXT;
+        ALTER TABLE users ADD COLUMN admin_disabled_at TEXT;
+        ALTER TABLE account_google_identities ADD COLUMN google_subject TEXT;
+        ALTER TABLE account_google_identities ADD COLUMN last_login_at TEXT;
+        ALTER TABLE account_google_identities ADD COLUMN created_at TEXT;`);
+      if (!verified) f.sqlite.exec("UPDATE users SET email_verified_at=NULL WHERE id='user'");
+      const response = await googleRoute.POST(new NextRequest("https://local.test/api/auth/google", {
+        method: "POST", headers: { origin: "https://local.test", cookie: browserCookie + "; local_google_nonce=local-nonce" },
+        body: JSON.stringify({ credential: "local-credential", intent: "login", returnTo: "/mi-cuenta" }),
+      }));
+      assert.equal(response.status, verified ? 200 : 409);
+      assert.equal(f.sqlite.prepare("SELECT count(*) n FROM account_google_identities").get().n, Number(verified));
+      assert.equal(f.sqlite.prepare("SELECT count(*) n FROM auth_sessions WHERE auth_method='google'").get().n, Number(verified));
+      assert.equal(Boolean(f.sqlite.prepare("SELECT email_verified_at FROM users WHERE id='user'").get().email_verified_at), verified);
+    } finally { f.close(); }
+  }
+});
+
+test("password recovery consumes once, revokes sessions and removes only provisional X identities", async () => {
+  for (const verified of [true, false]) {
+    const f = fixture();
+    try {
+      if (!verified) f.sqlite.exec("UPDATE users SET email_verified_at=NULL WHERE id='user'");
+      f.sqlite.exec("INSERT INTO account_x_identities VALUES('x-user','user')");
+      const insert = f.sqlite.prepare("INSERT INTO account_tokens(id,user_id,purpose,token_hash,expires_at) VALUES(?,?,?,?,?)");
+      const future = new Date(Date.now() + 60_000).toISOString();
+      insert.run("reset", "user", "reset_password", hash("secret-reset"), future);
+      insert.run("reactivate", "user", "reactivate_account", hash("secret-reactivate"), future);
+      insert.run("verify", "user", "verify_email", hash("secret-verify"), future);
+
+      assert.equal(await accountEmail.resetPasswordWithToken("reset.wrong-secret", "wrong-hash"), false);
+      const candidates = ["first-hash", "second-hash"];
+      const results = await Promise.all(candidates.map(value => accountEmail.resetPasswordWithToken("reset.secret-reset", value)));
+      assert.equal(results.filter(Boolean).length, 1);
+      const account = f.sqlite.prepare("SELECT password_hash, email_verified_at FROM users WHERE id='user'").get();
+      assert.equal(account.password_hash, candidates[results.indexOf(true)]);
+      assert.ok(account.email_verified_at);
+      assert.equal(f.sqlite.prepare("SELECT count(*) n FROM auth_sessions WHERE user_id='user'").get().n, 0);
+      assert.equal(f.sqlite.prepare("SELECT count(*) n FROM auth_sessions WHERE user_id='admin'").get().n, 1);
+      assert.equal(f.sqlite.prepare("SELECT count(*) n FROM account_x_identities").get().n, Number(verified));
+      assert.equal(f.sqlite.prepare("SELECT count(*) n FROM account_tokens WHERE purpose='reactivate_account'").get().n, 0);
+      assert.equal(f.sqlite.prepare("SELECT count(*) n FROM account_tokens WHERE purpose='verify_email' AND used_at IS NULL").get().n, 1);
+      assert.equal(await accountEmail.resetPasswordWithToken("reset.secret-reset", "late-hash"), false);
+    } finally { f.close(); }
+  }
+});
 
 test('logout and explicit GitHub retry clear site sessions and path-scoped OAuth attempts',async()=>{
  for(const retry of [false,true]){const cookie='chile3x_admin_session=admin.secret-admin; '+browserCookie,f=fixture(cookie);try{

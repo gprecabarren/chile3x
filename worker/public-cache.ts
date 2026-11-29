@@ -38,12 +38,14 @@ export function publicCacheKey(request: Request, deploymentVersion = CACHE_VERSI
   url.searchParams.set("__chile3x_theme", readVisualTheme(visualTheme));
   // Legal publication must be visible on the next request, including anonymously.
   if(path==='/terminos'||path==='/privacidad')return null;
+  // Individual listings must reflect pauses, removals and owner restrictions immediately.
+  if (path.startsWith("/perfil/")) return null;
   // Directory entry requests generate a new random order. Caching their HTML
   // would give everyone the same seed for ten minutes, including on reload.
   // Other public pages retain their existing anonymous cache policy.
   if (path === "/escorts" || path.startsWith("/escorts/") || path === "/agencias" || path === "/arriendos") return null;
   const allowed = ["/", "/escorts", "/agencias", "/arriendos", "/quienes-somos", "/noticias", "/faq", "/contacto", "/terminos", "/privacidad", "/reglas-de-publicacion"].includes(path)
-    || path.startsWith("/escorts/") || path.startsWith("/perfil/") || path.startsWith("/noticias/");
+    || path.startsWith("/escorts/") || path.startsWith("/noticias/");
   if (!allowed) return null;
   // Never reuse entries created before authenticated home caching was removed.
   url.searchParams.set("__chile3x_cache", deploymentVersion || CACHE_VERSION);

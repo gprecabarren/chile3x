@@ -51,7 +51,9 @@ test('raw WhatsApp taps are admin-only and increment without duplicating daily e
   const [api,stats,profile,ownerStats]=await Promise.all(['app/api/perfiles/[profileId]/contacto/route.ts','lib/profile-contact-statistics.ts','app/perfil/[slug]/page.tsx','app/mi-cuenta/[profileId]/estadisticas/page.tsx'].map(source));
   assert.match(api,/clickCount: sql`\$\{profileContactEvents.clickCount\} \+ 1`/);
   assert.match(api,/onConflictDoUpdate/);assert.match(stats,/if \(!await getCurrentAdmin\(\)\) return null/);
-  assert.match(profile,/admin && adminWhatsappStatistics &&/);assert.doesNotMatch(ownerStats,/clickCount|adminWhatsappStatistics/);
+  assert.match(profile,/canModerateProfile \? getAdminWhatsappStatistics\(profile.id\)/);
+  assert.match(profile,/adminWhatsappStatistics && <section className="admin-profile-whatsapp-stat"/);
+  assert.doesNotMatch(ownerStats,/clickCount|adminWhatsappStatistics/);
 });
 
 test('public photos open in one accessible dialog without losing original SEO links',async()=>{

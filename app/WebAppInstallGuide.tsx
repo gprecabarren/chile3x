@@ -1,49 +1,67 @@
+import type { ReactNode } from "react";
 import { ActionButton } from "@/app/ActionButton";
 import { ActionIcon } from "@/app/ActionIcon";
+import { NotificationPlatformIcon } from "@/app/NotificationPlatformIcon";
+import type { NotificationDevice } from "@/lib/notification-device";
 
-export type WebAppPlatform = "apple-mobile" | "android" | "desktop";
+type GuideIcon = "ios" | "android" | "safari" | "chrome" | "edge";
 
-export function WebAppInstallGuide({ installed, platform, onInstall }: {
-  installed: boolean;
-  platform?: WebAppPlatform;
-  onInstall?: () => void;
+function InstallSteps({ title, icon, open, children, note }: {
+  title: string;
+  icon: GuideIcon;
+  open: boolean;
+  children: ReactNode;
+  note?: ReactNode;
 }) {
+  return <details className="web-app-steps" open={open}>
+    <summary><NotificationPlatformIcon name={icon} /><span>{title}</span></summary>
+    <ol>{children}</ol>
+    {note && <p>{note}</p>}
+  </details>;
+}
+
+export function WebAppInstallGuide({ device, onInstall, feedback }: {
+  device?: NotificationDevice;
+  onInstall?: () => void;
+  feedback?: string;
+}) {
+  const { platform, browser, installed } = device ?? {};
+  const desktop = Boolean(platform && platform !== "ios" && platform !== "android");
   return <section id="app-web" className="profile-form-section web-app-guide" aria-labelledby="web-app-title">
-    <h2 id="web-app-title">App web</h2>
-    {installed
-      ? <p><strong>Estás usando la app instalada.</strong> Desde esta ventana puedes activar o probar tus avisos.</p>
-      : <p>Instala Chile3X desde tu navegador para abrirlo con su propio ícono.</p>}
+    <h2 id="web-app-title">{installed ? "Instalar en otro dispositivo" : "Instalar la app web"}</h2>
     {onInstall && <div className="mobile-push-actions">
-      <ActionButton className="button button-primary" type="button" onClick={onInstall}>
+      <ActionButton className="button button-outline" type="button" onClick={onInstall}>
         <ActionIcon name="download" /> Instalar Chile3X
       </ActionButton>
     </div>}
+    {feedback && <p role="status">{feedback}</p>}
     <div className="web-app-guides">
-      <details className="web-app-steps" open={!installed && platform === "apple-mobile"}>
-        <summary>iPhone y iPad</summary>
-        <ol>
-          <li>Abre Chile3X en <strong>Safari</strong> y toca <strong>Compartir</strong>. Según la versión, está dentro del menú de la página.</li>
-          <li>Elige <strong>Agregar a pantalla de inicio</strong> o <strong>Agregar a Inicio</strong>. Si aparece <strong>Abrir como app web</strong>, actívalo y toca <strong>Agregar</strong>.</li>
-          <li>Abre el nuevo ícono, inicia sesión y en <strong>Notificaciones</strong> toca <strong>Activar notificaciones</strong>.</li>
-        </ol>
-        <p>Si no aparece <strong>Agregar a Inicio</strong>, busca la opción en <strong>Editar acciones</strong>. Los avisos requieren iOS o iPadOS 16.4 o posterior.</p>
-      </details>
-      <details className="web-app-steps" open={!installed && platform === "android"}>
-        <summary>Android</summary>
-        <ol>
-          <li>Abre Chile3X en <strong>Chrome</strong> y toca el menú de tres puntos.</li>
-          <li>Elige <strong>Instalar app</strong> o <strong>Agregar a pantalla principal</strong>. Si aparece <strong>Instalar y crear acceso directo</strong>, entra ahí y elige <strong>Instalar</strong>.</li>
-          <li>Abre el ícono de Chile3X. En <strong>Notificaciones</strong>, toca <strong>Activar notificaciones</strong>. También puedes activarlas desde Chrome.</li>
-        </ol>
-      </details>
-      {platform !== "apple-mobile" && platform !== "android" && <details className="web-app-steps">
-        <summary>Chrome en el computador</summary>
-        <ol>
-          <li>Abre Chile3X en Chrome. Usa el ícono de instalación al lado de la dirección, si aparece.</li>
-          <li>También puedes abrir el menú de Chrome y buscar <strong>Instalar página como aplicación</strong> en <strong>Enviar, guardar y compartir</strong>.</li>
-          <li>Abre Chile3X desde su ícono. En <strong>Notificaciones</strong>, activa los avisos y envía una prueba.</li>
-        </ol>
-      </details>}
+      <InstallSteps title="iPhone y iPad" icon="ios" open={!installed && platform === "ios"}
+        note={<>Si no ves <strong>Agregar a Inicio</strong>, búscalo en <strong>Editar acciones</strong>. Los avisos requieren iOS o iPadOS 16.4 o posterior.</>}>
+        <li>Abre Chile3X en <strong>Safari</strong> y toca <strong>Compartir</strong>.</li>
+        <li>Toca <strong>Agregar a Inicio</strong> y activa <strong>Abrir como app web</strong> si aparece.</li>
+        <li>Abre Chile3X desde el nuevo ícono, inicia sesión y activa los avisos en <strong>Notificaciones</strong>.</li>
+      </InstallSteps>
+      <InstallSteps title="Android" icon="android" open={!installed && platform === "android"}>
+        <li>Abre Chile3X en <strong>Chrome</strong> y toca el menú de tres puntos.</li>
+        <li>Elige <strong>Instalar app</strong> o <strong>Agregar a pantalla principal</strong> y confirma.</li>
+        <li>Abre Chile3X desde su ícono y activa los avisos en <strong>Notificaciones</strong>.</li>
+      </InstallSteps>
+      {desktop && <>
+        <InstallSteps title="Chrome en el computador" icon="chrome" open={!installed && browser === "chrome" && !onInstall}>
+          <li>Abre Chile3X en Chrome y busca el ícono de instalación al lado de la dirección.</li>
+          <li>También puedes elegir <strong>Instalar página como app</strong> en el menú <strong>Transmitir, guardar y compartir</strong>.</li>
+        </InstallSteps>
+        <InstallSteps title="Microsoft Edge en el computador" icon="edge" open={!installed && browser === "edge" && !onInstall}>
+          <li>Abre Chile3X en Edge y selecciona <strong>Instalar</strong> en la barra de direcciones.</li>
+          <li>También puedes hacerlo desde <strong>Más herramientas</strong>, en <strong>Aplicaciones</strong>.</li>
+        </InstallSteps>
+        {platform === "macos" && <InstallSteps title="Safari en Mac" icon="safari" open={!installed && browser === "safari"}
+          note="Disponible desde macOS Sonoma 14.">
+          <li>Abre Chile3X en Safari y elige <strong>Archivo</strong> → <strong>Agregar al Dock</strong>.</li>
+          <li>Abre Chile3X desde el Dock y activa los avisos en <strong>Notificaciones</strong>.</li>
+        </InstallSteps>}
+      </>}
     </div>
   </section>;
 }

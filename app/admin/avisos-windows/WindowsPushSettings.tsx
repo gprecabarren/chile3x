@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from "react";
 import { ActionAnchor, ActionButton } from "@/app/ActionButton";
+import { ActionIcon } from "@/app/ActionIcon";
 import { MobilePushPreferenceGroups } from "@/app/MobilePushSettings";
+import { NotificationPlatformIcon } from "@/app/NotificationPlatformIcon";
 import type { MobilePushSection } from "@/lib/mobile-push-options";
 
 type Device = { id: string; lastActivity: number; preferences: string[] };
@@ -19,7 +21,7 @@ async function api<T>(body?: object): Promise<T> {
   return value;
 }
 
-export function WindowsPushSettings() {
+export function WindowsPushSettings({ downloadHref }: { downloadHref: string }) {
   const [settings, setSettings] = useState<Settings>();
   const [active, setActive] = useState("");
   const [code, setCode] = useState("");
@@ -63,28 +65,25 @@ export function WindowsPushSettings() {
   }
 
   const choices = active && current?.id === active ? preferences : current?.preferences ?? [];
+  const changed = current && (choices.length !== current.preferences.length || choices.some(kind => !current.preferences.includes(kind)));
 
   return <div className="mobile-push-settings windows-push-settings">
     <section className="sample-admin-card windows-push-card">
-      <h2>Instala Chile3X en Windows</h2>
-      <p>La app web se abre en su propia ventana y recibe los avisos de tu navegador.</p>
-      <ol className="windows-push-steps">
-        <li>Abre Chile3X con Chrome o Microsoft Edge en el equipo que quieras usar.</li>
-        <li>Selecciona <strong>Instalar</strong> en la barra de direcciones. Si no aparece, en Chrome abre <strong>Transmitir, guardar y compartir → Instalar página como app</strong>. En Edge abre <strong>Más herramientas → Aplicaciones → Instalar este sitio como una aplicación</strong>.</li>
-        <li>Abre Chile3X desde Inicio o la barra de tareas. En <strong>Notificaciones</strong>, activa los avisos y envía una prueba.</li>
-      </ol>
+      <h2 className="notification-icon-title"><NotificationPlatformIcon name="windows" /> App de escritorio</h2>
+      <p>Recibe avisos en la bandeja mientras Chile3X Avisos está abierto, incluso con el navegador cerrado.</p>
       <div className="mobile-push-actions">
-        <ActionAnchor className="button button-primary" href="/admin/avisos-moviles#app-web">Instalar la app web y activar avisos</ActionAnchor>
+        <ActionAnchor className="button button-outline" href={downloadHref} target="_blank" rel="noopener noreferrer">
+          <ActionIcon name="open" /> Ver descarga en GitHub
+        </ActionAnchor>
       </div>
-      <p className="admin-notice"><strong>Descarga en revisión.</strong> La descarga del instalador nativo está pausada tras una detección de Microsoft Defender.</p>
+      <p className="windows-push-release-note">Microsoft Defender marcó el ZIP de esta versión. La app web de Chrome o Edge es la opción si Windows bloquea la descarga.</p>
     </section>
     <section className="sample-admin-card windows-push-card">
-      <h2>Vincula la app de escritorio</h2>
-      <p>Si ya usas Chile3X Avisos en la bandeja de Windows, puedes vincular esa instalación en tres pasos.</p>
+      <h2>Vincular un equipo</h2>
       <ol className="windows-push-steps">
-        <li>Abre <strong>Chile3X Avisos</strong> desde Inicio o desde la bandeja del sistema.</li>
-        <li>Genera un código aquí y cópialo. Dura cinco minutos y vincula un equipo.</li>
-        <li>Pégalo en la app, selecciona <strong>Vincular</strong> y luego <strong>Probar aviso</strong>.</li>
+        <li>Abre <strong>Chile3X Avisos</strong> desde Inicio o desde la bandeja.</li>
+        <li>Selecciona <strong>Generar código</strong> aquí y cópialo. Dura cinco minutos.</li>
+        <li>Pégalo en la app y pulsa <strong>Vincular</strong>. Confirma con <strong>Probar aviso</strong>.</li>
       </ol>
       <div className="mobile-push-actions">
         <ActionButton className="button button-outline" type="button" disabled={busy} onClick={() => void perform(async () => {
@@ -121,10 +120,10 @@ export function WindowsPushSettings() {
             {settings.devices.map(device => <option value={device.id} key={device.id}>Windows · {device.id.slice(0, 8)}</option>)}
           </select>
         </div>
-        <p>Última actividad registrada el {activityDate.format(current.lastActivity * 1000)}.</p>
+        <p>Última actividad el {activityDate.format(current.lastActivity * 1000)}.</p>
         <MobilePushPreferenceGroups sections={settings.sections} preferences={new Set(choices)} onToggle={toggle} disabled={busy} />
         <div className="mobile-push-actions">
-          <ActionButton className="button button-primary" type="button" disabled={busy} onClick={() => void perform(async () => {
+          <ActionButton className="button button-primary" type="button" disabled={busy || !changed} onClick={() => void perform(async () => {
             await api({ action: "preferences", id: current.id, preferences: choices });
             setSettings({ ...settings, devices: settings.devices.map(device => device.id === current.id ? { ...device, preferences: choices } : device) });
             setNotice("Guardamos los avisos para este equipo.");
@@ -137,6 +136,13 @@ export function WindowsPushSettings() {
           })}>Desvincular equipo</ActionButton>
         </div>
       </>}
+    </section>
+    <section className="sample-admin-card windows-push-card">
+      <h2 className="notification-icon-title"><NotificationPlatformIcon name="chrome" /><NotificationPlatformIcon name="edge" /> App web en Chrome o Edge</h2>
+      <p>Para recibir avisos desde el navegador, abre las instrucciones de instalación de la app web.</p>
+      <div className="mobile-push-actions">
+        <ActionAnchor className="button button-outline" href="/admin/avisos-moviles#app-web">Ver guía de la app web</ActionAnchor>
+      </div>
     </section>
   </div>;
 }

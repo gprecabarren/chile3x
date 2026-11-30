@@ -2,14 +2,29 @@
 
 import { useEffect, useState } from "react";
 import { ActionAnchor, ActionButton } from "@/app/ActionButton";
-import { WebAppInstallGuide, type WebAppPlatform } from "@/app/WebAppInstallGuide";
+import { ActionIcon, type ActionIconName } from "@/app/ActionIcon";
+import { NotificationPlatformIcon } from "@/app/NotificationPlatformIcon";
+import { WebAppInstallGuide } from "@/app/WebAppInstallGuide";
 import type { MobilePushSection } from "@/lib/mobile-push-options";
+import { describeNotificationDevice, type NotificationDevice } from "@/lib/notification-device";
 
 type Settings = { publicKey: string; enabled: boolean; preferences: string[]; sections: MobilePushSection[] };
 type InstallPrompt = Event & { prompt: () => Promise<unknown> };
 type Feedback = { text: string; section: "device" | "preferences" | "install" };
 const endpoint = "/api/avisos-moviles";
 const serviceWorker = "/mobile-push-worker.js";
+const sectionIcons: Record<MobilePushSection["id"], ActionIconName> = {
+  messages: "chat",
+  listings: "text",
+  community: "lock",
+  agencies: "grid",
+  account: "user",
+  registrations: "user",
+  publication: "text",
+  moderation: "flag",
+  team: "chat",
+  audit: "stats",
+};
 
 function applicationKey(value: string) {
   return Uint8Array.from(atob(value.replaceAll("-", "+").replaceAll("_", "/") + "="), char => char.charCodeAt(0));
@@ -58,7 +73,8 @@ export function MobilePushPreferenceGroups({ sections, preferences, onToggle, di
       const count = options.filter(option => preferences.has(option.kind)).length;
       return <details className="mobile-push-category" key={id} open={index === 0}>
         <summary id={`mobile-push-section-${id}`}>
-          <span>{title}</span><span className="mobile-push-count">{count} de {options.length}</span>
+          <span className="mobile-push-category-label"><ActionIcon name={sectionIcons[id]} /><span>{title}</span></span>
+          <span className="mobile-push-count">{count} de {options.length}</span>
         </summary>
         <div role="group" aria-labelledby={`mobile-push-section-${id}`} className="mobile-push-options">
           {options.length > 1 && <label className="mobile-push-option mobile-push-select-all">
@@ -79,14 +95,13 @@ export function MobilePushPreferenceGroups({ sections, preferences, onToggle, di
   </div>;
 }
 
-export function MobilePushSettings() {
+export function MobilePushSettings({ windowsSettingsHref }: { windowsSettingsHref?: string }) {
   const [settings, setSettings] = useState<Settings>();
   const [selected, setSelected] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState<Feedback>();
   const [installPrompt, setInstallPrompt] = useState<InstallPrompt>();
-  const [installed, setInstalled] = useState<boolean>();
-  const [platform, setPlatform] = useState<WebAppPlatform>();
+  const [device, setDevice] = useState<NotificationDevice>();
   const [supported, setSupported] = useState<boolean>();
   const [loading, setLoading] = useState(true);
   const [loadAttempt, setLoadAttempt] = useState(0);
@@ -97,7 +112,8 @@ export function MobilePushSettings() {
   useEffect(() => {
     const controller = new AbortController();
     const appModes = ["standalone", "minimal-ui", "window-controls-overlay"].map(mode => matchMedia(`(display-mode: ${mode})`));
-    const appleMobile = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const currentDevice = describeNotificationDevice(navigator);
+    const appleMobile = currentDevice.platform === "ios";
     const installEvent = (event: Event) => {
       event.preventDefault();
       setInstallPrompt(event as InstallPrompt);
@@ -107,7 +123,7 @@ export function MobilePushSettings() {
     const initialInstallation = isInstalled();
     const checkInstallation = () => {
       const current = isInstalled();
-      setInstalled(current);
+      setDevice({ ...currentDevice, installed: current });
       if (current) setInstallPrompt(undefined);
       if (appleMobile && current !== initialInstallation) {
         setLoading(true);
@@ -116,12 +132,12 @@ export function MobilePushSettings() {
     };
     const initialize = async () => {
       checkInstallation();
-      setPlatform(appleMobile ? "apple-mobile" : /Android/i.test(navigator.userAgent) ? "android" : "desktop");
       if (appleMobile && !isInstalled()) {
         setSupported(false);
         setManager(undefined);
         setSettings(undefined);
         setPermission(undefined);
+        setSubscription(null);
         setLoading(false);
         return;
       }
@@ -205,13 +221,15 @@ export function MobilePushSettings() {
         const applicationServerKey = applicationKey(settings.publicKey);
         // Ask Chrome from the click itself. On iOS the installed web app asks
         // through PushManager.subscribe(), keeping the original user gesture.
-        if (platform !== "apple-mobile" && window.Notification?.permission === "default") {
+        if (device?.platform !== "ios" && window.Notification?.permission === "default") {
           const requested = await window.Notification.requestPermission();
           if (requested !== "granted") {
             setPermission(requested === "denied" ? "denied" : "prompt");
             showFeedback(requested === "denied"
               ? "El navegador bloqueó las notificaciones para Chile3X."
-              : "El permiso sigue pendiente. Si ves una campana junto a la dirección, tócala y selecciona Permitir.");
+              : device?.browser === "chrome"
+                ? "El permiso sigue pendiente. Si ves una campana junto a la dirección, selecciónala y elige Permitir."
+                : "El permiso sigue pendiente. Puedes permitir los avisos desde los ajustes del sitio.");
             return;
           }
         }
@@ -242,7 +260,7 @@ export function MobilePushSettings() {
         throw new Error(result?.error || "No se pudo completar la solicitud de notificaciones.");
       }
       if (action === "test") {
-        showFeedback("El proveedor aceptó el aviso de prueba. Revisa el centro de notificaciones de tu dispositivo.");
+        showFeedback("Aviso de prueba enviado. Revisa el centro de notificaciones de este dispositivo.");
         return;
       }
       if (action === "disable") {
@@ -270,51 +288,77 @@ export function MobilePushSettings() {
   const changed = settings && (selected.length !== settings.preferences.length || selected.some(kind => !settings.preferences.includes(kind)));
   const blocked = permission === "denied";
   const enabled = Boolean(settings?.enabled && subscription && !blocked && permission !== "prompt" && usesCurrentKey(subscription, settings.publicKey));
-  const device = installed ? "esta app" : "este navegador";
-  const status = blocked ? "Permiso bloqueado" : enabled ? "Avisos activados" : settings?.enabled ? "Suscripción por renovar"
-    : permission === "prompt" ? "Permiso pendiente" : "Avisos sin activar";
+  const needsApp = device?.platform === "ios" && !device.installed;
+  const windowsHref = device?.platform === "windows" ? windowsSettingsHref : undefined;
+  const loadFailed = !loading && !settings && supported !== false;
+  const status = needsApp ? "Requiere la app" : loading ? "Consultando avisos…" : loadFailed || supported === false ? "Avisos no disponibles"
+    : blocked ? "Permiso bloqueado" : enabled ? "Avisos activados" : settings?.enabled ? "Suscripción por renovar"
+      : permission === "prompt" ? "Permiso pendiente" : "Avisos sin activar";
 
   return <div className="mobile-push-settings">
-    <section className="profile-form-section">
-      <h2>Avisos en este dispositivo</h2>
-      {installed !== undefined && <p className="mobile-push-device-mode">{installed ? "App web instalada" : "Abierto en el navegador"}</p>}
-      <p>Al tocar un aviso se abre su sección en Chile3X. Los avisos pueden mostrar la acción y un nombre de usuario. Los detalles privados se consultan al iniciar sesión.</p>
-      {loading && <p role="status">Consultando los avisos disponibles…</p>}
-      {settings && supported && <p className="mobile-push-device-status" aria-live="polite"><strong>{status}</strong></p>}
-      {blocked && <p>{installed && platform === "apple-mobile"
-        ? "En Ajustes del iPhone o iPad, abre Notificaciones y permite los avisos de Chile3X."
-        : "En Chrome, abre la información del sitio junto a la dirección y permite las notificaciones. Comprueba también que el sistema permita los avisos de tu navegador."}</p>}
-      {!blocked && permission === "prompt" && platform !== "apple-mobile" && <p>Pulsa <strong>Activar notificaciones</strong> y acepta el permiso. Chrome puede mostrar una campana junto a la dirección en vez de una ventana.</p>}
-      {manager && settings && <div className="mobile-push-actions">
-        {!enabled && <ActionButton className="button button-primary" type="button" disabled={busy || blocked} onClick={() => void save("enable")}>{settings.enabled ? "Renovar notificaciones" : "Activar notificaciones"}</ActionButton>}
-        {enabled && <ActionButton className="button button-outline" type="button" disabled={busy} onClick={() => void save("test")}>Enviar aviso de prueba</ActionButton>}
-        {settings.enabled && <ActionButton className="button button-outline" type="button" disabled={busy} onClick={() => void save("disable")}>Desactivar notificaciones</ActionButton>}
-      </div>}
-      {supported === false && (platform === "apple-mobile" && !installed
-        ? <div className="mobile-push-actions">
-          <ActionAnchor className="button button-outline" href="#app-web">Ver cómo instalar en iPhone o iPad</ActionAnchor>
+    <section className="profile-form-section" aria-labelledby="mobile-push-device-title">
+      <div className="mobile-push-device-header">
+        <div>
+          <h2 id="mobile-push-device-title">Avisos en este dispositivo</h2>
+          {device && <div className="mobile-push-device-platform">
+            <span><NotificationPlatformIcon name={device.installed ? "app" : device.browser} />{device.installed ? "App web instalada" : device.browserLabel}</span>
+            {device.platformLabel && <span><NotificationPlatformIcon name={device.platform} />{device.platformLabel}</span>}
+          </div>}
         </div>
-        : <p>{platform === "apple-mobile" ? "Los avisos requieren iOS o iPadOS 16.4 o posterior." : "Este navegador no admite avisos web en esta ventana. Prueba en una ventana normal de Chrome actualizado."}</p>)}
-      {feedback?.section === "device" && <p role="status">{feedback.text}</p>}
-      {!loading && !settings && supported !== false && <ActionButton className="button button-outline" type="button" onClick={() => {
-        setLoading(true);
-        setFeedback(undefined);
-        setLoadAttempt(attempt => attempt + 1);
-      }}>Reintentar</ActionButton>}
+        <span className="mobile-push-device-status" data-state={enabled ? "enabled" : blocked || loadFailed ? "error" : "pending"} role="status">{status}</span>
+      </div>
+      {blocked && <p>{device?.platform === "ios"
+        ? "En Ajustes del iPhone o iPad, abre Notificaciones y permite los avisos de Chile3X."
+        : device?.browser === "safari"
+          ? "En Safari, abre Ajustes → Sitios web → Notificaciones y permite los avisos de Chile3X."
+          : "Abre los permisos del sitio junto a la dirección y permite las notificaciones. Comprueba también los ajustes de avisos del sistema."}</p>}
+      {needsApp && <p>Abre Chile3X desde su ícono en la pantalla de inicio para activar los avisos.</p>}
+      {permission === "prompt" && device?.browser === "chrome" && !device.installed
+        && <p>Chrome puede mostrar una campana junto a la dirección para aceptar el permiso.</p>}
+      {enabled && <p>Envía un aviso de prueba para comprobar que llega a este dispositivo.</p>}
+      {((manager && settings) || windowsHref) && <div className="mobile-push-actions">
+        {manager && settings && <>
+          {!enabled && <ActionButton className="button button-primary" type="button" disabled={busy || blocked} onClick={() => void save("enable")}>
+            {settings.enabled ? "Renovar notificaciones" : "Activar notificaciones"}
+          </ActionButton>}
+          {enabled && <ActionButton className="button button-primary" type="button" disabled={busy} onClick={() => void save("test")}>
+            <ActionIcon name="send" /> Enviar aviso de prueba
+          </ActionButton>}
+          {settings.enabled && <ActionButton className="button button-outline" type="button" disabled={busy} onClick={() => void save("disable")}>Desactivar notificaciones</ActionButton>}
+        </>}
+        {windowsHref && <ActionAnchor className="button button-outline" href={windowsHref}>
+          <NotificationPlatformIcon name="windows" /> Gestionar avisos en Windows
+        </ActionAnchor>}
+      </div>}
+      {needsApp
+        ? <div className="mobile-push-actions">
+          <ActionAnchor className="button button-outline" href="#app-web"><ActionIcon name="download" /> Ver cómo instalar en iPhone o iPad</ActionAnchor>
+        </div>
+        : supported === false && <p>{device?.platform === "ios"
+          ? "Los avisos requieren iOS o iPadOS 16.4 o posterior."
+          : "Los avisos web no están disponibles en esta ventana. Prueba en una ventana normal de Chrome o Edge."}</p>}
+      {feedback?.section === "device" && <p className="mobile-push-feedback" role="status">{feedback.text}</p>}
+      {loadFailed && <div className="mobile-push-actions">
+        <ActionButton className="button button-outline" type="button" onClick={() => {
+          setLoading(true);
+          setFeedback(undefined);
+          setLoadAttempt(attempt => attempt + 1);
+        }}>Reintentar</ActionButton>
+      </div>}
     </section>
-    <WebAppInstallGuide installed={installed === true} platform={platform} onInstall={!installed && installPrompt ? () => {
-      void installPrompt.prompt().catch(() => setFeedback({ text: "Usa el menú del navegador para instalar Chile3X.", section: "install" }));
-      setInstallPrompt(undefined);
-    } : undefined} />
-    {feedback?.section === "install" && <p role="status">{feedback.text}</p>}
-    {settings && supported && <section className="profile-form-section">
-      <h2>Tipos de avisos</h2>
-      <p>Elige qué quieres recibir en {device}. Puedes marcar una sección completa o elegir avisos individuales.</p>
+    {settings && supported && <section className="profile-form-section" aria-labelledby="mobile-push-preferences-title">
+      <h2 id="mobile-push-preferences-title">Tipos de avisos</h2>
+      <p>Elige qué quieres recibir {device?.installed ? "en esta app" : "en este navegador"}. El aviso puede mostrar la acción y el nombre de usuario.</p>
       <MobilePushPreferenceGroups sections={settings.sections} preferences={new Set(selected)} onToggle={selectOptions} disabled={busy} />
       <p className="mobile-push-selection" aria-live="polite">{selected.length === 1 ? "1 tipo seleccionado" : `${selected.length} tipos seleccionados`}{changed ? " · Cambios pendientes de guardar" : ""}</p>
       {settings.enabled && <ActionButton className="button button-primary" type="button" disabled={busy || !changed} onClick={() => void save("preferences")}>Guardar preferencias</ActionButton>}
       {!settings.enabled && changed && <p>La selección se guardará al activar las notificaciones.</p>}
       {feedback?.section === "preferences" && <p role="status">{feedback.text}</p>}
     </section>}
+    <WebAppInstallGuide device={device} feedback={feedback?.section === "install" ? feedback.text : undefined}
+      onInstall={!device?.installed && installPrompt ? () => {
+        void installPrompt.prompt().catch(() => setFeedback({ text: "Usa el menú del navegador para instalar Chile3X.", section: "install" }));
+        setInstallPrompt(undefined);
+      } : undefined} />
   </div>;
 }

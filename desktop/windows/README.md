@@ -2,7 +2,7 @@
 
 Aplicación de escritorio para administradores de Chile3X en Windows 10 y 11. Recibe avisos en la bandeja de Windows con el navegador cerrado y conserva los avisos recientes mientras está abierta. Al abrir un aviso, el navegador predeterminado abre el destino protegido del panel.
 
-La descarga de `avisos-windows-v1` desde el panel está en pausa. Microsoft Defender puso en cuarentena el ZIP oficial con la detección `Trojan:Script/Wacatac.B!ml`. Aún hace falta que Microsoft revise si fue un falso positivo. Una firma Authenticode de un editor verificado ayuda con la identificación del editor y la reputación de SmartScreen. Las detecciones de Defender requieren su propia revisión. [Portal de Microsoft Security Intelligence](https://www.microsoft.com/en-us/wdsi/filesubmission?persona=SoftwareDeveloper)
+El panel de Windows enlaza la ficha pública de `avisos-windows-v1` en GitHub. Microsoft Defender puso en cuarentena el ZIP de esta versión con la detección `Trojan:Script/Wacatac.B!ml`. Aún hace falta que Microsoft revise si fue un falso positivo. El panel también ofrece la app web en Chrome o Edge. Una firma Authenticode de un editor verificado ayuda con la identificación del editor y la reputación de SmartScreen. Las detecciones de Defender requieren su propia revisión. [Portal de Microsoft Security Intelligence](https://www.microsoft.com/en-us/wdsi/filesubmission?persona=SoftwareDeveloper)
 
 ## Instalar la aplicación web
 

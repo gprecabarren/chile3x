@@ -22,6 +22,8 @@
   font-weight: 650;
 }
 
+.windows-push-settings .windows-push-release-note { margin-top: 12px; color: #ebc4a8; font-size: .875rem; }
+
 .windows-push-code {
   display: flex;
   flex-wrap: wrap;
